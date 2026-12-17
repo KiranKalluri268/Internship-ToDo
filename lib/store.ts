@@ -20,6 +20,7 @@ export function useTasks() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [status, setStatus] = useState<Status>("loading");
   const [error, setError] = useState("");
+  const [tick, setTick] = useState(0); // bumps whenever data was loaded or saved (to refresh activity)
   const dirty = useRef(false);
   const inflight = useRef(false);
   const latest = useRef<Task[]>([]);
@@ -39,11 +40,16 @@ export function useTasks() {
     try {
       const r = await fetch("/api/tasks", { cache: "no-store" });
       const j = await r.json();
+      if (r.status === 401) {
+        window.location.href = "/login";
+        return;
+      }
       if (!r.ok) throw new Error(j.error || "Failed to load");
       if (dirty.current) return; // user changed something meanwhile; don't clobber
       latest.current = j.tasks;
       setTasks(j.tasks);
       setStatus("saved");
+      setTick((n) => n + 1);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load");
       setStatus((s) => (s === "loading" ? "load-error" : s));
@@ -62,8 +68,13 @@ export function useTasks() {
         body: JSON.stringify({ tasks: latest.current }),
         keepalive,
       });
+      if (r.status === 401) {
+        window.location.href = "/login";
+        return;
+      }
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Save failed");
       setStatus(dirty.current ? "saving" : "saved");
+      setTick((n) => n + 1);
     } catch (e) {
       dirty.current = true; // retry on next change
       setError(e instanceof Error ? e.message : "Save failed");
@@ -97,6 +108,14 @@ export function useTasks() {
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
   }, [save, load]);
+
+  // Pick up the other person's edits while this tab is open and idle.
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible" && !dirty.current && !inflight.current) load();
+    }, 20000);
+    return () => clearInterval(id);
+  }, [load]);
 
   const patchTask = (id: string, fn: (t: Task) => Task) => mutate((p) => p.map((t) => (t.id === id ? fn(t) : t)));
 
@@ -171,7 +190,7 @@ export function useTasks() {
     []
   );
 
-  return { tasks, status, error, retry: load, actions };
+  return { tasks, status, error, tick, retry: load, actions };
 }
 
 export type Actions = ReturnType<typeof useTasks>["actions"];

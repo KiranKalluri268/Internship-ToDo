@@ -3,13 +3,16 @@
 import { useRef, useState } from "react";
 import { useTasks } from "@/lib/store";
 import { weekOfDate } from "@/lib/weeks";
+import { useActivity } from "@/lib/useActivity";
+import { signOut } from "next-auth/react";
 import TasksView from "./TasksView";
 import TimelineView from "./TimelineView";
 
 const STATUS_TEXT = { loading: "Loading…", saved: "Saved", saving: "Saving…", error: "Not saved", "load-error": "" } as const;
 
-export default function App() {
-  const { tasks, status, error, retry, actions } = useTasks();
+export default function App({ user }: { user: { name: string; email: string; image?: string | null } }) {
+  const { tasks, status, error, tick, retry, actions } = useTasks();
+  const { events, last } = useActivity(tick);
   const [tab, setTab] = useState<"timeline" | "tasks">("timeline");
   const [now] = useState(() => weekOfDate(new Date()));
   const fileRef = useRef<HTMLInputElement>(null);
@@ -57,6 +60,11 @@ export default function App() {
           <span className={"status " + status} title={status === "error" ? error : ""}>
             {STATUS_TEXT[status]}
           </span>
+          <span className="user" title={user.email}>
+            {user.image && /* eslint-disable-next-line @next/next/no-img-element */ <img src={user.image} alt="" referrerPolicy="no-referrer" />}
+            {user.name}
+          </span>
+          <button className="btn" onClick={() => signOut({ callbackUrl: "/login" })}>Sign out</button>
           <button className="btn" onClick={exportJson}>Export</button>
           <button className="btn" onClick={() => fileRef.current?.click()}>Import</button>
           <input
@@ -82,7 +90,7 @@ export default function App() {
         </button>
       </nav>
       {tab === "timeline" ? (
-        <TimelineView tasks={tasks} actions={actions} now={now} />
+        <TimelineView tasks={tasks} actions={actions} now={now} events={events} last={last} tick={tick} />
       ) : (
         <TasksView tasks={tasks} actions={actions} now={now} />
       )}

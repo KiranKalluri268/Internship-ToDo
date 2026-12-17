@@ -75,3 +75,16 @@ input:not([type=checkbox]), select { font: inherit; color: inherit; background: 
 .banner.small { padding: 8px 12px; font-size: 13px; }
 .status { font-size: 12px; color: var(--muted); align-self: center; }
 .status.error { color: var(--red); }
+.user { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.user img { width: 22px; height: 22px; border-radius: 50%; }
+.login { max-width: 420px; padding-top: 12vh; }
+.feed { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; margin-bottom: 14px; }
+.feed summary { cursor: pointer; font-weight: 600; }
+.feed ul, .hist ul { list-style: none; margin: 8px 0 0; padding: 0; max-height: 260px; overflow: auto; font-size: 13px; }
+.feed li, .hist li { padding: 3px 0; border-top: 1px solid var(--line); }
+.feed li:first-child, .hist li:first-child { border-top: 0; }
+.when { color: var(--muted); margin-right: 4px; }
+.who { color: var(--accent); font-weight: 600; }
+.who.mcp { color: var(--amber); }
+.meta { font-size: 12px; color: var(--muted); padding: 0 6px 6px 40px; }
+.linkbtn { background: none; border: 0; color: var(--accent); padding: 0 0 0 8px; font-size: 12px; text-decoration: underline; }

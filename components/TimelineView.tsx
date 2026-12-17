@@ -19,6 +19,9 @@ import { Subtask, Task, locWeek } from "@/lib/types";
 import { Actions } from "@/lib/store";
 import { WeekKey, addMonths, monthKey, monthLabel, monthRange, rangeLabel, shortLabel, weeksOfMonth } from "@/lib/weeks";
 import ItemRow from "./ItemRow";
+import ActivityFeed, { ItemHistory, Who } from "./ActivityFeed";
+import type { ActivityEvent } from "@/lib/activity";
+import { when } from "@/lib/useActivity";
 
 type Entry = { task: Task; sub: Subtask };
 const WEEK = "week:";
@@ -42,7 +45,7 @@ function WeekBox({ id, className, children }: { id: string; className: string; c
   );
 }
 
-function TlItem({ entry, now, actions, hot }: { entry: Entry; now: WeekKey; actions: Actions; hot: boolean }) {
+function TlItem({ entry, now, actions, hot, last, tick }: { entry: Entry; now: WeekKey; actions: Actions; hot: boolean; last?: ActivityEvent; tick: number }) {
   const { task, sub } = entry;
   const done = !!sub.doneWeek;
   const drag = useDraggable({ id: sub.id, disabled: done });
@@ -73,11 +76,35 @@ function TlItem({ entry, now, actions, hot }: { entry: Entry; now: WeekKey; acti
         onMove={(wk) => actions.moveInTimeline(task.id, sub.id, wk, null)}
         onDelete={() => actions.remove(task.id, sub.id)}
       />
+      <div className="meta">
+        {last ? (
+          <>
+            Last edit: <Who actor={last.actor} /> {last.summary} · {when(last.at)}
+          </>
+        ) : (
+          <>No edits recorded</>
+        )}
+        <ItemHistory itemId={sub.id} tick={tick} />
+      </div>
     </div>
   );
 }
 
-export default function TimelineView({ tasks, actions, now }: { tasks: Task[]; actions: Actions; now: WeekKey }) {
+export default function TimelineView({
+  tasks,
+  actions,
+  now,
+  events,
+  last,
+  tick,
+}: {
+  tasks: Task[];
+  actions: Actions;
+  now: WeekKey;
+  events: ActivityEvent[];
+  last: Record<string, ActivityEvent>;
+  tick: number;
+}) {
   const [overId, setOverId] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const sensors = useSensors(
@@ -130,7 +157,12 @@ export default function TimelineView({ tasks, actions, now }: { tasks: Task[]; a
   };
 
   if (entries.length === 0)
-    return <p className="empty">No subtasks yet. Add subtasks in the Tasks tab and they show up here by week.</p>;
+    return (
+      <>
+        <ActivityFeed events={events} />
+        <p className="empty">No subtasks yet. Add subtasks in the Tasks tab and they show up here by week.</p>
+      </>
+    );
 
   const activeEntry = entries.find((e) => e.sub.id === activeId);
 
@@ -146,6 +178,7 @@ export default function TimelineView({ tasks, actions, now }: { tasks: Task[]; a
       }}
       onDragEnd={end}
     >
+      <ActivityFeed events={events} />
       <p className="hint">Drag a subtask (⠿) onto another week to move it. Done items stay in the week they were completed.</p>
       {months.map((m) => {
         const inMonth = entries.filter((e) => monthKey(locWeek(e.sub)) === m);
@@ -173,7 +206,7 @@ export default function TimelineView({ tasks, actions, now }: { tasks: Task[]; a
                   </h3>
                   {list.length === 0 && gl.length === 0 && <div className="drop-empty">Drop here</div>}
                   {list.map((entry) => (
-                    <TlItem key={entry.sub.id} entry={entry} now={now} actions={actions} hot={overId === entry.sub.id && !!activeId && activeId !== entry.sub.id} />
+                    <TlItem key={entry.sub.id} entry={entry} now={now} actions={actions} last={last[entry.sub.id]} tick={tick} hot={overId === entry.sub.id && !!activeId && activeId !== entry.sub.id} />
                   ))}
                   {gl.map(({ task, sub }) => (
                     <div key={"g" + sub.id} className="ghost">
