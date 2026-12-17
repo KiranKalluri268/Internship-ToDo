@@ -14,6 +14,20 @@ npm run build && npm start
 
 Deploy: push to GitHub, import into Vercel, and add `MONGODB_URI` under Project → Settings → Environment Variables. In Atlas, allow network access from anywhere (0.0.0.0/0) since Vercel IPs vary.
 
+## Google sign-in
+Only the emails listed in `ALLOWED_EMAILS` can sign in (checked on every request, so removing an email revokes access immediately).
+
+1. Google Cloud Console → APIs & Services → OAuth consent screen: User type *External*; add the allowed emails as *Test users* (or publish the app; only basic `openid email profile` scopes are used).
+2. Credentials → Create OAuth client ID → *Web application*. Authorized redirect URIs:
+   - `https://<your-domain>/api/auth/callback/google`
+   - `http://localhost:3000/api/auth/callback/google` (local dev)
+3. Set `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ALLOWED_EMAILS` in `.env` and in your hosting environment variables, then redeploy.
+
+The MCP endpoint is not behind Google sign-in; it uses its own bearer token.
+
+## Activity history
+Every change is recorded in the `activity` collection with who made it and what changed (added, renamed, completed, reopened, moved, reordered, deleted). The TimeLine tab shows a recent-activity feed, plus a "last edit" line and an expandable history under each subtask. Edits made through MCP are attributed to a separate MCP actor. The tab refreshes every ~20s while open and idle, so the other person's edits appear without a reload. If both of you edit at the same moment, the later save wins.
+
 ## How it works
 - Weeks are day-based: W1 = 1–7, W2 = 8–14, W3 = 15–21, W4 = 22–end of month.
 - Every task/subtask has a start week (chosen when created). Its timeline chip shows:
