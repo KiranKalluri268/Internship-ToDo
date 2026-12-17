@@ -1,0 +1,35 @@
+import { Item } from "@/lib/types";
+import { WeekKey, shortLabel } from "@/lib/weeks";
+
+/** Mini timeline: start week → moved-to / completed week. */
+export default function Span({ item, now }: { item: Item; now: WeekKey }) {
+  const s = shortLabel(item.startWeek);
+  if (item.doneWeek) {
+    const d = shortLabel(item.doneWeek);
+    return (
+      <span className="span done" title="Completed">
+        {item.doneWeek === item.startWeek ? (
+          <>✓ Done {d}</>
+        ) : (
+          <>
+            {s} <i>→</i> ✓ Done {d}
+          </>
+        )}
+      </span>
+    );
+  }
+  if (item.plannedWeek !== item.startWeek) {
+    return (
+      <span className="span moved" title="Moved">
+        {s} <i>→</i> Moved to {shortLabel(item.plannedWeek)}
+      </span>
+    );
+  }
+  const overdue = item.plannedWeek < now;
+  return (
+    <span className={"span " + (overdue ? "overdue" : "planned")}>
+      {overdue ? "Overdue · " : "Planned "}
+      {s}
+    </span>
+  );
+}
