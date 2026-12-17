@@ -1,0 +1,147 @@
+import { timingSafeEqual } from "crypto";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { z } from "zod";
+import { mutateTasks, readTasks } from "@/lib/db";
+import * as ops from "@/lib/ops";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+export const maxDuration = 30;
+
+const text = (t: string, isError = false) => ({ content: [{ type: "text" as const, text: t }], isError });
+
+async function run(fn: () => Promise<string>) {
+  try {
+    return text(await fn());
+  } catch (e) {
+    if (e instanceof ops.UserError) return text(e.message, true);
+    console.error("[mcp]", e);
+    return text("Server error: " + (e instanceof Error && e.message.startsWith("MONGODB_URI") ? e.message : "database unavailable."), true);
+  }
+}
+
+const weekDoc = 'Week like "Dec W3", "2026-12-3", "this week", "next week" or "+2 weeks". Weeks: W1=days 1-7, W2=8-14, W3=15-21, W4=22-end.';
+
+function buildServer() {
+  const server = new McpServer({ name: "timeline-tasks", version: "1.0.0" });
+  const ref = z.string().describe("Task/subtask id (from list_tasks) or its title (must match uniquely).");
+  const parent = z.string().optional().describe("Parent task id/title, to disambiguate a subtask whose title appears in several tasks.");
+
+  server.registerTool(
+    "list_tasks",
+    {
+      description: "List tasks and subtasks with ids, status (planned/moved/overdue/done) and start/planned/done weeks.",
+      inputSchema: {
+        status: z.enum(["all", "open", "done", "overdue", "moved", "planned"]).optional().describe("Filter. Default all."),
+        week: z.string().optional().describe("Only items currently sitting in this week. " + weekDoc),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ status, week }) =>
+      run(async () => {
+        const now = ops.nowWeek();
+        const tasks = await readTasks();
+        return JSON.stringify(ops.listView(tasks, now, { status, week: week ? ops.parseWeek(week, now) : undefined }), null, 1);
+      })
+  );
+
+  server.registerTool(
+    "add_task",
+    { description: "Create a task.", inputSchema: { title: z.string().min(1), start_week: z.string().optional().describe("Default this week. " + weekDoc) } },
+    async ({ title, start_week }) =>
+      run(async () => {
+        const wk = ops.parseWeek(start_week ?? "this week");
+        return (await mutateTasks((t) => ops.addTask(t, title, wk))).message;
+      })
+  );
+
+  server.registerTool(
+    "add_subtask",
+    {
+      description: "Add a subtask to a task.",
+      inputSchema: { task: ref, title: z.string().min(1), start_week: z.string().optional().describe("Default this week. " + weekDoc) },
+    },
+    async ({ task, title, start_week }) =>
+      run(async () => {
+        const wk = ops.parseWeek(start_week ?? "this week");
+        return (await mutateTasks((t) => ops.addSubtask(t, task, title, wk))).message;
+      })
+  );
+
+  server.registerTool(
+    "set_done",
+    {
+      description: "Mark a task or subtask done (done week = current week) or not done. Tasks and subtasks are completed independently.",
+      inputSchema: { ref, parent, done: z.boolean().optional().describe("Default true.") },
+    },
+    async ({ ref, parent, done }) =>
+      run(async () => {
+        const now = ops.nowWeek();
+        return (await mutateTasks((t) => ops.setDone(t, ref, done ?? true, now, parent))).message;
+      })
+  );
+
+  server.registerTool(
+    "move_to_week",
+    {
+      description: "Reschedule an item to another week. Its start week is kept, so it shows as moved. Not allowed for done items.",
+      inputSchema: { ref, parent, week: z.string().describe(weekDoc) },
+    },
+    async ({ ref, parent, week }) =>
+      run(async () => {
+        const wk = ops.parseWeek(week);
+        return (await mutateTasks((t) => ops.moveToWeek(t, ref, wk, parent))).message;
+      })
+  );
+
+  server.registerTool(
+    "rename",
+    { description: "Rename a task or subtask.", inputSchema: { ref, parent, title: z.string().min(1) } },
+    async ({ ref, parent, title }) => run(async () => (await mutateTasks((t) => ops.rename(t, ref, title, parent))).message)
+  );
+
+  server.registerTool(
+    "reorder",
+    {
+      description: "Move a task (among tasks) or subtask (within its task) to a 1-based position.",
+      inputSchema: { ref, parent, position: z.number().int().min(1) },
+    },
+    async ({ ref, parent, position }) => run(async () => (await mutateTasks((t) => ops.reorder(t, ref, position, parent))).message)
+  );
+
+  server.registerTool(
+    "delete",
+    {
+      description: "Permanently delete a task (and all its subtasks) or a subtask. Only use when the user clearly asked to delete.",
+      inputSchema: { ref, parent },
+      annotations: { destructiveHint: true },
+    },
+    async ({ ref, parent }) => run(async () => (await mutateTasks((t) => ops.remove(t, ref, parent))).message)
+  );
+
+  return server;
+}
+
+function authorized(req: Request): boolean {
+  const token = process.env.MCP_TOKEN;
+  if (!token || token.length < 16) return false;
+  const got = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  const a = Buffer.from(got);
+  const b = Buffer.from(token);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+async function handle(req: Request): Promise<Response> {
+  if (!process.env.MCP_TOKEN || process.env.MCP_TOKEN.length < 16)
+    return Response.json({ error: "MCP_TOKEN is not set (min 16 chars). Add it to your environment." }, { status: 503 });
+  if (!authorized(req)) return Response.json({ error: "Unauthorized" }, { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
+  const server = buildServer();
+  const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+  await server.connect(transport);
+  return transport.handleRequest(req);
+}
+
+export const POST = handle;
+export const GET = handle;
+export const DELETE = handle;
