@@ -4,11 +4,14 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { z } from "zod";
 import { mutateTasks, readTasks } from "@/lib/db";
 import * as ops from "@/lib/ops";
+import { MCP_ACTOR } from "@/lib/activity";
+import type { Task } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
+const mutate = <R extends { tasks: Task[] }>(fn: (t: Task[]) => R) => mutateTasks(fn, MCP_ACTOR);
 const text = (t: string, isError = false) => ({ content: [{ type: "text" as const, text: t }], isError });
 
 async function run(fn: () => Promise<string>) {
@@ -52,7 +55,7 @@ function buildServer() {
     async ({ title, start_week }) =>
       run(async () => {
         const wk = ops.parseWeek(start_week ?? "this week");
-        return (await mutateTasks((t) => ops.addTask(t, title, wk))).message;
+        return (await mutate((t) => ops.addTask(t, title, wk))).message;
       })
   );
 
@@ -65,7 +68,7 @@ function buildServer() {
     async ({ task, title, start_week }) =>
       run(async () => {
         const wk = ops.parseWeek(start_week ?? "this week");
-        return (await mutateTasks((t) => ops.addSubtask(t, task, title, wk))).message;
+        return (await mutate((t) => ops.addSubtask(t, task, title, wk))).message;
       })
   );
 
@@ -78,7 +81,7 @@ function buildServer() {
     async ({ ref, parent, done }) =>
       run(async () => {
         const now = ops.nowWeek();
-        return (await mutateTasks((t) => ops.setDone(t, ref, done ?? true, now, parent))).message;
+        return (await mutate((t) => ops.setDone(t, ref, done ?? true, now, parent))).message;
       })
   );
 
@@ -91,14 +94,14 @@ function buildServer() {
     async ({ ref, parent, week }) =>
       run(async () => {
         const wk = ops.parseWeek(week);
-        return (await mutateTasks((t) => ops.moveToWeek(t, ref, wk, parent))).message;
+        return (await mutate((t) => ops.moveToWeek(t, ref, wk, parent))).message;
       })
   );
 
   server.registerTool(
     "rename",
     { description: "Rename a task or subtask.", inputSchema: { ref, parent, title: z.string().min(1) } },
-    async ({ ref, parent, title }) => run(async () => (await mutateTasks((t) => ops.rename(t, ref, title, parent))).message)
+    async ({ ref, parent, title }) => run(async () => (await mutate((t) => ops.rename(t, ref, title, parent))).message)
   );
 
   server.registerTool(
@@ -107,7 +110,7 @@ function buildServer() {
       description: "Move a task (among tasks) or subtask (within its task) to a 1-based position.",
       inputSchema: { ref, parent, position: z.number().int().min(1) },
     },
-    async ({ ref, parent, position }) => run(async () => (await mutateTasks((t) => ops.reorder(t, ref, position, parent))).message)
+    async ({ ref, parent, position }) => run(async () => (await mutate((t) => ops.reorder(t, ref, position, parent))).message)
   );
 
   server.registerTool(
@@ -117,7 +120,7 @@ function buildServer() {
       inputSchema: { ref, parent },
       annotations: { destructiveHint: true },
     },
-    async ({ ref, parent }) => run(async () => (await mutateTasks((t) => ops.remove(t, ref, parent))).message)
+    async ({ ref, parent }) => run(async () => (await mutate((t) => ops.remove(t, ref, parent))).message)
   );
 
   return server;

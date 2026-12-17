@@ -29,3 +29,29 @@ export async function stateCollection() {
   // If MONGODB_DB is unset, the database named in the URI is used.
   return c.db(process.env.MONGODB_DB || undefined).collection<StateDoc>("state");
 }
+
+export interface ActivityDoc {
+  at: Date;
+  actor: { name: string; email: string; kind: "user" | "mcp" };
+  action: string;
+  itemId: string | null;
+  itemTitle: string;
+  taskId: string | null;
+  taskTitle: string | null;
+  isSub: boolean;
+  from?: string;
+  to?: string;
+  summary: string;
+}
+
+let indexed = false;
+export async function activityCollection() {
+  const c = await client();
+  const col = c.db(process.env.MONGODB_DB || undefined).collection<ActivityDoc>("activity");
+  if (!indexed) {
+    indexed = true;
+    col.createIndex({ at: -1 }).catch(() => {});
+    col.createIndex({ itemId: 1, at: -1 }).catch(() => {});
+  }
+  return col;
+}
