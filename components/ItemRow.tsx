@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { Item } from "@/lib/types";
 import { WeekKey } from "@/lib/weeks";
 import Span from "./Span";
@@ -26,6 +26,27 @@ export default function ItemRow(p: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(p.item.title);
   const done = !!p.item.doneWeek;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const away = (e: PointerEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [menuOpen]);
+
+  const run = (fn: () => void) => {
+    setMenuOpen(false);
+    fn();
+  };
 
   const commit = () => {
     const t = draft.trim();
@@ -73,19 +94,34 @@ export default function ItemRow(p: Props) {
           disabled={done}
           title={done ? "Un-complete to move" : "Move to another week"}
         />
-        {p.onUp && (
-          <button className="ic" onClick={p.onUp} disabled={!p.canUp} title="Move up">
-            ↑
+        <div className="menu" ref={menuRef}>
+          <button
+            className="ic"
+            onClick={() => setMenuOpen((o) => !o)}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            title="More actions"
+          >
+            ⋯
           </button>
-        )}
-        {p.onDown && (
-          <button className="ic" onClick={p.onDown} disabled={!p.canDown} title="Move down">
-            ↓
-          </button>
-        )}
-        <button className="ic danger" onClick={p.onDelete} title="Delete">
-          ✕
-        </button>
+          {menuOpen && (
+            <div className="menu-pop" role="menu">
+              {p.onUp && (
+                <button role="menuitem" disabled={!p.canUp} onClick={() => run(p.onUp!)}>
+                  ↑ Move up
+                </button>
+              )}
+              {p.onDown && (
+                <button role="menuitem" disabled={!p.canDown} onClick={() => run(p.onDown!)}>
+                  ↓ Move down
+                </button>
+              )}
+              <button role="menuitem" className="danger" onClick={() => run(p.onDelete)}>
+                ✕ Delete
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
