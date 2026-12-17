@@ -1,0 +1,34 @@
+# Timeline Tasks
+
+Next.js (App Router, TypeScript) app: Tasks with subtasks, each completable separately, reorderable, plus a month → week TimeLine of subtasks.
+
+## Setup
+1. Copy `.env.example` to `.env` and set `MONGODB_URI` (MongoDB Atlas free tier works).
+2. Run:
+
+```bash
+npm install
+npm run dev     # http://localhost:3000
+npm run build && npm start
+```
+
+Deploy: push to GitHub, import into Vercel, and add `MONGODB_URI` under Project → Settings → Environment Variables. In Atlas, allow network access from anywhere (0.0.0.0/0) since Vercel IPs vary.
+
+## How it works
+- Weeks are day-based: W1 = 1–7, W2 = 8–14, W3 = 15–21, W4 = 22–end of month.
+- Every task/subtask has a start week (chosen when created). Its timeline chip shows:
+  `Planned Dec W2` → `Dec W2 → Moved to Dec W4` → `Dec W2 → ✓ Done Dec W3` (done week = the week you ticked it).
+- Move in the TimeLine tab by dragging a subtask (⠿) onto another week or onto another subtask to insert before it (or use its week dropdown).
+- Reorder in the Tasks tab with ↑/↓ or by dragging the ⠿ handle. Double-click a title to rename.
+- Data lives in MongoDB (collection `state`, one document). Changes autosave ~0.5s after you stop editing; the header shows Saved / Saving… / Not saved. Coming back to the tab refreshes from the DB, so edits from another device appear. Last write wins.
+- Drag works on touch screens (grab the ⠿ handle). The app has no login: anyone with the URL can edit, so keep the URL private or add auth.
+- Export/Import (JSON) is available as a backup.
+
+## MCP server (manage tasks from an AI assistant)
+Endpoint: `https://<your-app>/api/mcp` (Streamable HTTP, stateless). Every request needs the header `Authorization: Bearer <MCP_TOKEN>`.
+
+1. Generate a token: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Set it as `MCP_TOKEN` in `.env` and in your hosting environment (min. 16 chars).
+2. Deploy, then register the URL above as a remote MCP server / custom connector in your MCP client and add the request header `Authorization: Bearer <your token>`.
+3. Tools: `list_tasks`, `add_task`, `add_subtask`, `set_done`, `move_to_week`, `rename`, `reorder`, `delete`. Refer to items by id or by unique title. Weeks: `Dec W3`, `2026-12-3`, `this week`, `next week`, `+2 weeks`.
+
+"This week" uses `APP_TZ` (default `Asia/Kolkata`). Changes made through MCP show up in the UI when you return to the tab or refresh.
