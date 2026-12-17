@@ -1,0 +1,196 @@
+"use client";
+
+import { ReactNode, useMemo, useState } from "react";
+import {
+  CollisionDetection,
+  DndContext,
+  DragEndEvent,
+  DragOverlay,
+  PointerSensor,
+  KeyboardSensor,
+  pointerWithin,
+  rectIntersection,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import { Subtask, Task, locWeek } from "@/lib/types";
+import { Actions } from "@/lib/store";
+import { WeekKey, addMonths, monthKey, monthLabel, monthRange, rangeLabel, shortLabel, weeksOfMonth } from "@/lib/weeks";
+import ItemRow from "./ItemRow";
+
+type Entry = { task: Task; sub: Subtask };
+const WEEK = "week:";
+
+// Prefer the item under the pointer (insert before it); otherwise the week container.
+const collision: CollisionDetection = (args) => {
+  const p = pointerWithin(args);
+  const hits = p.length ? p : rectIntersection(args);
+  const item = hits.find((h) => !String(h.id).startsWith(WEEK));
+  if (item) return [item];
+  const wk = hits.find((h) => String(h.id).startsWith(WEEK));
+  return wk ? [wk] : [];
+};
+
+function WeekBox({ id, className, children }: { id: string; className: string; children: ReactNode }) {
+  const { setNodeRef } = useDroppable({ id: WEEK + id });
+  return (
+    <div ref={setNodeRef} className={className}>
+      {children}
+    </div>
+  );
+}
+
+function TlItem({ entry, now, actions, hot }: { entry: Entry; now: WeekKey; actions: Actions; hot: boolean }) {
+  const { task, sub } = entry;
+  const done = !!sub.doneWeek;
+  const drag = useDraggable({ id: sub.id, disabled: done });
+  const drop = useDroppable({ id: sub.id });
+  const handle = done ? (
+    <span className="handle off" title="Completed items can't be moved">⠿</span>
+  ) : (
+    <span className="handle" ref={drag.setActivatorNodeRef} title="Drag to another week" {...drag.attributes} {...drag.listeners}>
+      ⠿
+    </span>
+  );
+  return (
+    <div
+      ref={(n) => {
+        drag.setNodeRef(n);
+        drop.setNodeRef(n);
+      }}
+      style={{ opacity: drag.isDragging ? 0.35 : 1 }}
+      className={hot ? "over-item" : ""}
+    >
+      <ItemRow
+        item={sub}
+        now={now}
+        lead={handle}
+        tag={<span className="ptag">{task.title}</span>}
+        onToggle={() => actions.toggle(task.id, sub.id)}
+        onRename={(t) => actions.rename(task.id, sub.id, t)}
+        onMove={(wk) => actions.moveInTimeline(task.id, sub.id, wk, null)}
+        onDelete={() => actions.remove(task.id, sub.id)}
+      />
+    </div>
+  );
+}
+
+export default function TimelineView({ tasks, actions, now }: { tasks: Task[]; actions: Actions; now: WeekKey }) {
+  const [overId, setOverId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor)
+  );
+
+  const entries = useMemo<Entry[]>(
+    () => tasks.flatMap((task) => task.subtasks.map((sub) => ({ task, sub }))),
+    [tasks]
+  );
+
+  const months = useMemo(() => {
+    const nowM = monthKey(now);
+    let lo = nowM;
+    let hi = addMonths(nowM, 2);
+    for (const { sub } of entries) {
+      for (const w of [sub.startWeek, locWeek(sub)]) {
+        const m = monthKey(w);
+        if (m < lo) lo = m;
+        if (m > hi) hi = m;
+      }
+    }
+    return monthRange(lo, hi);
+  }, [entries, now]);
+
+  const inWeek = (w: WeekKey) =>
+    entries.filter((e) => locWeek(e.sub) === w).sort((a, b) => a.sub.tlOrder - b.sub.tlOrder);
+  const ghosts = (w: WeekKey) => entries.filter((e) => e.sub.startWeek === w && locWeek(e.sub) !== w);
+
+  const overWeek = useMemo(() => {
+    if (!overId) return null;
+    if (overId.startsWith(WEEK)) return overId.slice(WEEK.length);
+    const e = entries.find((x) => x.sub.id === overId);
+    return e ? locWeek(e.sub) : null;
+  }, [overId, entries]);
+
+  const end = ({ active, over }: DragEndEvent) => {
+    setOverId(null);
+    setActiveId(null);
+    if (!over) return;
+    const a = entries.find((e) => e.sub.id === active.id);
+    if (!a) return;
+    const id = String(over.id);
+    if (id.startsWith(WEEK)) actions.moveInTimeline(a.task.id, a.sub.id, id.slice(WEEK.length), null);
+    else if (id !== a.sub.id) {
+      const t = entries.find((e) => e.sub.id === id);
+      if (t) actions.moveInTimeline(a.task.id, a.sub.id, locWeek(t.sub), id);
+    }
+  };
+
+  if (entries.length === 0)
+    return <p className="empty">No subtasks yet. Add subtasks in the Tasks tab and they show up here by week.</p>;
+
+  const activeEntry = entries.find((e) => e.sub.id === activeId);
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={collision}
+      onDragStart={(e) => setActiveId(String(e.active.id))}
+      onDragOver={(e) => setOverId(e.over ? String(e.over.id) : null)}
+      onDragCancel={() => {
+        setOverId(null);
+        setActiveId(null);
+      }}
+      onDragEnd={end}
+    >
+      <p className="hint">Drag a subtask (⠿) onto another week to move it. Done items stay in the week they were completed.</p>
+      {months.map((m) => {
+        const inMonth = entries.filter((e) => monthKey(locWeek(e.sub)) === m);
+        const doneCount = inMonth.filter((e) => e.sub.doneWeek).length;
+        return (
+          <section key={m} className="month">
+            <h2>
+              {monthLabel(m)}
+              <small>
+                {doneCount}/{inMonth.length} done
+              </small>
+            </h2>
+            {weeksOfMonth(m).map((w) => {
+              const list = inWeek(w);
+              const gl = ghosts(w);
+              return (
+                <WeekBox
+                  key={w}
+                  id={w}
+                  className={`week ${w === now ? "current" : ""} ${overWeek === w && activeId ? "over" : ""}`}
+                >
+                  <h3>
+                    Week {w.slice(-1)} <span>({rangeLabel(w)})</span>
+                    {w === now && <em>this week</em>}
+                  </h3>
+                  {list.length === 0 && gl.length === 0 && <div className="drop-empty">Drop here</div>}
+                  {list.map((entry) => (
+                    <TlItem key={entry.sub.id} entry={entry} now={now} actions={actions} hot={overId === entry.sub.id && !!activeId && activeId !== entry.sub.id} />
+                  ))}
+                  {gl.map(({ task, sub }) => (
+                    <div key={"g" + sub.id} className="ghost">
+                      ↗ <b>{sub.title}</b> started here —{" "}
+                      {sub.doneWeek ? `completed ${shortLabel(sub.doneWeek)}` : `moved to ${shortLabel(sub.plannedWeek)}`}
+                      <span className="ptag">{task.title}</span>
+                    </div>
+                  ))}
+                </WeekBox>
+              );
+            })}
+          </section>
+        );
+      })}
+      <DragOverlay>
+        {activeEntry ? <div className="row overlay">{activeEntry.sub.title}</div> : null}
+      </DragOverlay>
+    </DndContext>
+  );
+}
