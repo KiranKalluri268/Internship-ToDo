@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { stateCollection } from "@/lib/mongo";
+import { currentUser } from "@/auth";
+import { readTasks, replaceTasks } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const DOC_ID = "main";
 const MAX_BYTES = 2_000_000;
+const unauthorized = () => NextResponse.json({ error: "Not signed in." }, { status: 401 });
 
 function fail(e: unknown) {
   const msg = e instanceof Error && e.message.startsWith("MONGODB_URI") ? e.message : "Could not reach the database.";
@@ -14,16 +15,17 @@ function fail(e: unknown) {
 }
 
 export async function GET() {
+  if (!(await currentUser())) return unauthorized();
   try {
-    const col = await stateCollection();
-    const doc = await col.findOne({ _id: DOC_ID });
-    return NextResponse.json({ tasks: doc?.tasks ?? [] }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ tasks: await readTasks() }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return fail(e);
   }
 }
 
 export async function PUT(req: Request) {
+  const user = await currentUser();
+  if (!user) return unauthorized();
   let body: unknown;
   try {
     const text = await req.text();
@@ -36,8 +38,7 @@ export async function PUT(req: Request) {
   if (!Array.isArray(tasks)) return NextResponse.json({ error: "`tasks` must be an array." }, { status: 400 });
 
   try {
-    const col = await stateCollection();
-    await col.updateOne({ _id: DOC_ID }, { $set: { tasks, updatedAt: new Date() }, $inc: { rev: 1 } }, { upsert: true });
+    await replaceTasks(tasks, { name: user.name, email: user.email, kind: "user" });
     return NextResponse.json({ ok: true });
   } catch (e) {
     return fail(e);
