@@ -63,6 +63,7 @@ function TlItem({ entry, now, actions, last, tick, first, lastInWeek, open: show
   );
   return (
     <div
+      className="tl-item"
       ref={(n) => {
         drag.setNodeRef(n);
         drop.setNodeRef(n);
