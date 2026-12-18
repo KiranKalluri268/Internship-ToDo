@@ -112,7 +112,7 @@ export default function App({ user }: { user: { name: string; email: string; ima
       {tab === "timeline" ? (
         <TimelineView tasks={tasks} actions={actions} now={now} events={events} last={last} tick={tick} />
       ) : (
-        <TasksView tasks={tasks} actions={actions} now={now} />
+        <TasksView tasks={tasks} actions={actions} now={now} tick={tick} />
       )}
     </main>
   );

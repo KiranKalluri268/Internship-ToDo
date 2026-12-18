@@ -2,11 +2,14 @@
 
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { Task } from "@/lib/types";
+import { ReactNode } from "react";
+import { Subtask, Task } from "@/lib/types";
 import { Actions } from "@/lib/store";
 import { WeekKey } from "@/lib/weeks";
 import AddForm from "./AddForm";
+import { useState } from "react";
 import ItemRow from "./ItemRow";
+import { ItemHistory } from "./ActivityFeed";
 import { SortableBox } from "./Sortable";
 
 function useDndSensors() {
@@ -16,7 +19,21 @@ function useDndSensors() {
   );
 }
 
-export default function TasksView({ tasks, actions, now }: { tasks: Task[]; actions: Actions; now: WeekKey }) {
+function SubItem({ sub, handle, tick, ...rest }: Omit<React.ComponentProps<typeof ItemRow>, "item" | "lead"> & { sub: Subtask; handle: ReactNode; tick: number }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <ItemRow {...rest} item={sub} lead={handle} className="sub-row" showWeek onOpen={() => setOpen((o) => !o)} expanded={open} />
+      {open && (
+        <div className="meta">
+          <ItemHistory itemId={sub.id} tick={tick} />
+        </div>
+      )}
+    </>
+  );
+}
+
+export default function TasksView({ tasks, actions, now, tick }: { tasks: Task[]; actions: Actions; now: WeekKey; tick: number }) {
   const outer = useDndSensors();
   const inner = useDndSensors();
 
@@ -85,12 +102,11 @@ export default function TasksView({ tasks, actions, now }: { tasks: Task[]; acti
                             {t.subtasks.map((s, si) => (
                               <SortableBox key={s.id} id={s.id}>
                                 {(h) => (
-                                  <ItemRow
-                                    item={s}
+                                  <SubItem
+                                    sub={s}
+                                    handle={h}
                                     now={now}
-                                    showWeek
-                                    className="sub-row"
-                                    lead={h}
+                                    tick={tick}
                                     onToggle={() => actions.toggle(t.id, s.id)}
                                     onRename={(title) => actions.rename(t.id, s.id, title)}
                                     onMove={(w) => actions.moveWeek(t.id, s.id, w)}

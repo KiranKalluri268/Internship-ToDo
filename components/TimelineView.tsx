@@ -80,13 +80,13 @@ function TlItem({ entry, now, actions, hot, last, tick, first, lastInWeek }: { f
         onDown={() => actions.nudgeInTimeline(sub.id, 1)}
         canUp={!first}
         canDown={!lastInWeek}
-        onHistory={() => setShowHist((o) => !o)}
-        historyOpen={showHist}
+        onOpen={() => setShowHist((o) => !o)}
+        expanded={showHist}
         hint={last ? `Last edit: ${last.actor.name} ${last.summary} · ${when(last.at)}` : undefined}
       />
       {showHist && (
         <div className="meta">
-          <ItemHistory itemId={sub.id} tick={tick} open />
+          <ItemHistory itemId={sub.id} tick={tick} />
         </div>
       )}
     </div>

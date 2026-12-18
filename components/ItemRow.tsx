@@ -13,8 +13,8 @@ interface Props {
   onRename: (t: string) => void;
   onMove: (w: WeekKey) => void;
   onDelete: () => void;
-  onHistory?: () => void;
-  historyOpen?: boolean;
+  onOpen?: () => void;
+  expanded?: boolean;
   hint?: string;
   showWeek?: boolean;
   onUp?: () => void;
@@ -62,7 +62,23 @@ export default function ItemRow(p: Props) {
     <div title={p.hint} className={`row ${done ? "is-done" : ""} ${p.className ?? ""}`}>
       {p.lead}
       <input type="checkbox" checked={done} onChange={p.onToggle} aria-label="Mark complete" />
-      <div className="row-main">
+      <div
+        className={"row-main" + (p.onOpen ? " clickable" : "")}
+        {...(p.onOpen && !editing
+          ? {
+              role: "button",
+              tabIndex: 0,
+              "aria-expanded": !!p.expanded,
+              onClick: p.onOpen,
+              onKeyDown: (e: React.KeyboardEvent) => {
+                if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                  e.preventDefault();
+                  p.onOpen!();
+                }
+              },
+            }
+          : {})}
+      >
         {editing ? (
           <input
             className="edit"
@@ -111,11 +127,6 @@ export default function ItemRow(p: Props) {
               {p.onDown && (
                 <button role="menuitem" disabled={!p.canDown} onClick={() => run(p.onDown!)}>
                   ↓ Move down
-                </button>
-              )}
-              {p.onHistory && (
-                <button role="menuitem" onClick={() => run(p.onHistory!)}>
-                  {p.historyOpen ? "Hide history" : "History"}
                 </button>
               )}
               <label className="menu-field">

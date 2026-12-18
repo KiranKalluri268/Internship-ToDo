@@ -33,43 +33,39 @@ export default function ActivityFeed({ events }: { events: ActivityEvent[] }) {
   );
 }
 
-/** Expandable history for one item. */
-export function ItemHistory({ itemId, tick, open: forceOpen }: { itemId: string; tick: number; open?: boolean }) {
-  const [openState, setOpen] = useState(false);
-  const open = forceOpen || openState;
+const PAGE = 5;
+
+/** Latest edits for one item, newest first, five at a time. */
+export function ItemHistory({ itemId, tick }: { itemId: string; tick: number }) {
+  const [shown, setShown] = useState(PAGE);
   const [events, setEvents] = useState<ActivityEvent[] | null>(null);
 
   useEffect(() => {
-    if (!open) return;
     let alive = true;
-    fetch(`/api/activity?itemId=${encodeURIComponent(itemId)}&limit=50`, { cache: "no-store" })
+    // Ask for one extra so we know whether a "Load more" button is needed.
+    fetch(`/api/activity?itemId=${encodeURIComponent(itemId)}&limit=${shown + 1}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((j) => alive && setEvents(j.events ?? []))
       .catch(() => alive && setEvents([]));
     return () => {
       alive = false;
     };
-  }, [open, itemId, tick]);
+  }, [itemId, tick, shown]);
 
+  if (events === null) return <p className="empty">Loading…</p>;
+  if (events.length === 0) return <p className="empty">No edits recorded.</p>;
   return (
     <div className="hist">
-      {!forceOpen && (
-        <button className="linkbtn" onClick={() => setOpen((o) => !o)}>
-          {open ? "Hide history" : "History"}
+      <ul>
+        {events.slice(0, shown).map((e) => (
+          <EventLine key={e.id} e={e} />
+        ))}
+      </ul>
+      {events.length > shown && (
+        <button className="linkbtn" onClick={() => setShown((n) => n + PAGE)}>
+          Load more
         </button>
       )}
-      {open &&
-        (events === null ? (
-          <span className="empty"> Loading…</span>
-        ) : events.length === 0 ? (
-          <span className="empty"> No edits recorded.</span>
-        ) : (
-          <ul>
-            {events.map((e) => (
-              <EventLine key={e.id} e={e} />
-            ))}
-          </ul>
-        ))}
     </div>
   );
 }
