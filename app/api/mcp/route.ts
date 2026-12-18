@@ -113,16 +113,6 @@ function buildServer(actor: Actor) {
     async ({ ref, parent, position }) => run(async () => (await mutate((t) => ops.reorder(t, ref, position, parent))).message)
   );
 
-  server.registerTool(
-    "delete",
-    {
-      description: "Permanently delete a task (and all its subtasks) or a subtask. Only use when the user clearly asked to delete.",
-      inputSchema: { ref, parent },
-      annotations: { destructiveHint: true },
-    },
-    async ({ ref, parent }) => run(async () => (await mutate((t) => ops.remove(t, ref, parent))).message)
-  );
-
   return server;
 }
 
