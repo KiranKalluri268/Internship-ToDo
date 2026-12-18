@@ -143,6 +143,7 @@ export default function ItemRow(p: Props) {
           >
             ⋯
           </button>
+          {menuOpen && <div className="menu-backdrop" onClick={() => setMenuOpen(false)} />}
           {menuOpen && (
             <div className="menu-pop" role="menu">
               {p.onUp && (

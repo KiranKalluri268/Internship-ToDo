@@ -240,3 +240,66 @@ button.notes:hover { border-color: var(--accent); }
 
 /* 1px divider between consecutive subtasks in a timeline week */
 .tl-item ~ .tl-item { border-top: 1px solid var(--line); }
+
+/* Dragging starts from the handle only, so it must not scroll the page on touch. */
+.handle { touch-action: none; user-select: none; -webkit-user-select: none; }
+.menu-backdrop { display: none; }
+
+/* Touch devices have no hover: keep the row controls visible. */
+@media (hover: none) {
+  .handle, .menu .ic { opacity: 1; }
+}
+
+/* ---- Phones ---- */
+@media (max-width: 600px) {
+  body { font-size: 15px; }
+  .wrap { padding: 12px 12px 72px; }
+  header { margin-bottom: 4px; }
+  .tabs { margin-bottom: 10px; }
+  .tabs button { flex: 1; padding: 12px 8px; }
+
+  /* Two-line rows: title on top, chips/badges underneath. */
+  .row { padding: 6px 2px; gap: 4px; min-height: 48px; }
+  .row-main { gap: 4px 6px; padding: 2px 0; }
+  .row-main .title { flex: 1 1 100%; font-size: 15px; line-height: 1.35; }
+  .task-row .title { font-size: 16px; }
+  .row-main .tag, .row-main .ptag, .row-main .span, .row-main .count { font-size: 11.5px; }
+  .ptag { max-width: 60vw; }
+
+  /* Bigger tap targets (about 40px). */
+  .row input[type=checkbox] { width: 22px; height: 22px; margin: 9px; flex: none; accent-color: var(--accent); }
+  .row .handle { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 40px; font-size: 18px; flex: none; }
+  .row .ic, .menu .ic { min-width: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; }
+  .row-actions { flex: none; }
+  .subs { margin-left: 6px; padding-left: 4px; }
+  .meta, .task-notes { padding-left: 8px; padding-right: 2px; }
+
+  /* Forms: stack, and 16px text so iOS doesn't zoom on focus. */
+  input:not([type=checkbox]), select, .tag-panel input, .notes textarea { font-size: 16px; }
+  .add { flex-direction: column; align-items: stretch; }
+  .add input, .add .wsel, .add .btn { width: 100%; max-width: none; min-height: 44px; }
+  .add.compact { margin-left: 0; }
+  .wsel { padding: 8px; font-size: 16px; max-width: 100%; }
+
+  /* Weeks and the add-task picker. */
+  .week { padding: 6px 10px 8px; }
+  .week-toggle { min-height: 40px; }
+  .btn.small { min-height: 40px; padding: 6px 14px; font-size: 13.5px; }
+  .week-foot-actions .btn { flex: 1 1 auto; }
+  .picker { max-height: 50vh; }
+  .picker-item { min-height: 44px; align-items: center; font-size: 15px; }
+
+  /* Row menu becomes a bottom sheet. */
+  .row .menu-backdrop { display: block; position: fixed; inset: 0; z-index: 55; background: rgba(15, 39, 66, .38); animation: fade-in .18s ease-out; }
+  .row .menu-pop { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 60; min-width: 0; max-height: 80vh; overflow-y: auto; border: 0; border-radius: 18px 18px 0 0; padding: 18px 10px calc(14px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 30px rgba(15, 39, 66, .25); animation: sheet-up .22s ease-out; }
+  .row .menu-pop::before { content: ""; position: absolute; top: 7px; left: 50%; width: 38px; height: 4px; margin-left: -19px; border-radius: 4px; background: var(--line); }
+  .row .menu-pop > button { min-height: 48px; padding: 12px 14px; font-size: 15.5px; }
+  .row .menu-field { padding: 12px 14px; font-size: 13px; }
+  .row .menu-field .wsel { min-height: 44px; }
+  .row .tag-panel { padding: 8px 14px 12px; }
+  .row .menu-pop button.tag { min-height: 36px; padding: 6px 12px; font-size: 13px; }
+  .row .tag-panel input { min-height: 44px; }
+}
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .row .menu-pop, .row .menu-backdrop { animation: none; } }
