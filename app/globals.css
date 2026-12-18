@@ -234,3 +234,6 @@ button.notes:hover { border-color: var(--accent); }
 .menu-pop button.tag:hover:not(:disabled) { background: inherit; filter: brightness(.96); opacity: 1; }
 .tag-panel input { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; }
 .tag-panel input:focus { outline: none; border-color: var(--accent); }
+
+/* Parent task name beside a timeline subtask: a clear chip rather than faint outlined text */
+.ptag { font-size: 12.5px; font-weight: 600; color: #1e3a8a; background: #dbe8ff; border: 1px solid #b9d0fb; border-radius: 999px; padding: 2px 10px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
