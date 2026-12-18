@@ -19,7 +19,7 @@ import { Subtask, Task, locWeek } from "@/lib/types";
 import { Actions } from "@/lib/store";
 import { WeekKey, addMonths, monthKey, monthLabel, monthRange, rangeLabel, shortLabel, weeksOfMonth } from "@/lib/weeks";
 import ItemRow from "./ItemRow";
-import ActivityFeed, { ItemHistory, Who } from "./ActivityFeed";
+import ActivityFeed, { ItemHistory } from "./ActivityFeed";
 import type { ActivityEvent } from "@/lib/activity";
 import { when } from "@/lib/useActivity";
 
@@ -45,9 +45,10 @@ function WeekBox({ id, className, children }: { id: string; className: string; c
   );
 }
 
-function TlItem({ entry, now, actions, hot, last, tick }: { entry: Entry; now: WeekKey; actions: Actions; hot: boolean; last?: ActivityEvent; tick: number }) {
+function TlItem({ entry, now, actions, hot, last, tick, first, lastInWeek }: { first: boolean; lastInWeek: boolean; entry: Entry; now: WeekKey; actions: Actions; hot: boolean; last?: ActivityEvent; tick: number }) {
   const { task, sub } = entry;
   const done = !!sub.doneWeek;
+  const [showHist, setShowHist] = useState(false);
   const drag = useDraggable({ id: sub.id, disabled: done });
   const drop = useDroppable({ id: sub.id });
   const handle = done ? (
@@ -75,17 +76,19 @@ function TlItem({ entry, now, actions, hot, last, tick }: { entry: Entry; now: W
         onRename={(t) => actions.rename(task.id, sub.id, t)}
         onMove={(wk) => actions.moveInTimeline(task.id, sub.id, wk, null)}
         onDelete={() => actions.remove(task.id, sub.id)}
+        onUp={() => actions.nudgeInTimeline(sub.id, -1)}
+        onDown={() => actions.nudgeInTimeline(sub.id, 1)}
+        canUp={!first}
+        canDown={!lastInWeek}
+        onHistory={() => setShowHist((o) => !o)}
+        historyOpen={showHist}
+        hint={last ? `Last edit: ${last.actor.name} ${last.summary} · ${when(last.at)}` : undefined}
       />
-      <div className="meta">
-        {last ? (
-          <>
-            Last edit: <Who actor={last.actor} /> {last.summary} · {when(last.at)}
-          </>
-        ) : (
-          <>No edits recorded</>
-        )}
-        <ItemHistory itemId={sub.id} tick={tick} />
-      </div>
+      {showHist && (
+        <div className="meta">
+          <ItemHistory itemId={sub.id} tick={tick} open />
+        </div>
+      )}
     </div>
   );
 }
@@ -179,7 +182,6 @@ export default function TimelineView({
       onDragEnd={end}
     >
       <ActivityFeed events={events} />
-      <p className="hint">Drag a subtask (⠿) onto another week to move it. Done items stay in the week they were completed.</p>
       {months.map((m) => {
         const inMonth = entries.filter((e) => monthKey(locWeek(e.sub)) === m);
         const doneCount = inMonth.filter((e) => e.sub.doneWeek).length;
@@ -198,15 +200,15 @@ export default function TimelineView({
                 <WeekBox
                   key={w}
                   id={w}
-                  className={`week ${w === now ? "current" : ""} ${overWeek === w && activeId ? "over" : ""}`}
+                  className={`week ${list.length === 0 && gl.length === 0 ? "is-empty" : ""} ${w === now ? "current" : ""} ${overWeek === w && activeId ? "over" : ""}`}
                 >
                   <h3>
                     Week {w.slice(-1)} <span>({rangeLabel(w)})</span>
                     {w === now && <em>this week</em>}
                   </h3>
-                  {list.length === 0 && gl.length === 0 && <div className="drop-empty">Drop here</div>}
-                  {list.map((entry) => (
-                    <TlItem key={entry.sub.id} entry={entry} now={now} actions={actions} last={last[entry.sub.id]} tick={tick} hot={overId === entry.sub.id && !!activeId && activeId !== entry.sub.id} />
+                  {list.length === 0 && gl.length === 0 && <div className="drop-empty">Empty</div>}
+                  {list.map((entry, i) => (
+                    <TlItem first={i === 0} lastInWeek={i === list.length - 1} key={entry.sub.id} entry={entry} now={now} actions={actions} last={last[entry.sub.id]} tick={tick} hot={overId === entry.sub.id && !!activeId && activeId !== entry.sub.id} />
                   ))}
                   {gl.map(({ task, sub }) => (
                     <div key={"g" + sub.id} className="ghost">

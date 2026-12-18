@@ -184,6 +184,23 @@ export function useTasks() {
             subtasks: t.subtasks.map((s) => (order.has(s.id) ? { ...s, tlOrder: order.get(s.id)! } : s)),
           }));
         }),
+      /** Swap a subtask with its neighbour inside its timeline week. */
+      nudgeInTimeline: (subId: string, dir: -1 | 1) =>
+        mutate((p) => {
+          const all: Subtask[] = p.flatMap((t) => t.subtasks);
+          const cur = all.find((s) => s.id === subId);
+          if (!cur) return p;
+          const items = all.filter((s) => locWeek(s) === locWeek(cur)).sort((a, b) => a.tlOrder - b.tlOrder);
+          const i = items.findIndex((s) => s.id === subId);
+          const j = i + dir;
+          if (j < 0 || j >= items.length) return p;
+          [items[i], items[j]] = [items[j], items[i]];
+          const order = new Map(items.map((s, k) => [s.id, k]));
+          return p.map((t) => ({
+            ...t,
+            subtasks: t.subtasks.map((s) => (order.has(s.id) ? { ...s, tlOrder: order.get(s.id)! } : s)),
+          }));
+        }),
       replaceAll: (t: Task[]) => mutate(() => t),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps

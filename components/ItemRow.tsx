@@ -13,6 +13,10 @@ interface Props {
   onRename: (t: string) => void;
   onMove: (w: WeekKey) => void;
   onDelete: () => void;
+  onHistory?: () => void;
+  historyOpen?: boolean;
+  hint?: string;
+  showWeek?: boolean;
   onUp?: () => void;
   onDown?: () => void;
   canUp?: boolean;
@@ -55,7 +59,7 @@ export default function ItemRow(p: Props) {
   };
 
   return (
-    <div className={`row ${done ? "is-done" : ""} ${p.className ?? ""}`}>
+    <div title={p.hint} className={`row ${done ? "is-done" : ""} ${p.className ?? ""}`}>
       {p.lead}
       <input type="checkbox" checked={done} onChange={p.onToggle} aria-label="Mark complete" />
       <div className="row-main">
@@ -84,16 +88,9 @@ export default function ItemRow(p: Props) {
           </span>
         )}
         {p.tag}
-        <Span item={p.item} now={p.now} />
+        <Span item={p.item} now={p.now} always={p.showWeek} />
       </div>
       <div className="row-actions">
-        <WeekSelect
-          value={p.item.plannedWeek}
-          now={p.now}
-          onChange={p.onMove}
-          disabled={done}
-          title={done ? "Un-complete to move" : "Move to another week"}
-        />
         <div className="menu" ref={menuRef}>
           <button
             className="ic"
@@ -116,8 +113,23 @@ export default function ItemRow(p: Props) {
                   ↓ Move down
                 </button>
               )}
+              {p.onHistory && (
+                <button role="menuitem" onClick={() => run(p.onHistory!)}>
+                  {p.historyOpen ? "Hide history" : "History"}
+                </button>
+              )}
+              <label className="menu-field">
+                <span>Week</span>
+                <WeekSelect
+                  value={p.item.plannedWeek}
+                  now={p.now}
+                  onChange={(w) => run(() => p.onMove(w))}
+                  disabled={done}
+                  title={done ? "Un-complete to move" : "Move to another week"}
+                />
+              </label>
               <button role="menuitem" className="danger" onClick={() => run(p.onDelete)}>
-                ✕ Delete
+                Delete
               </button>
             </div>
           )}

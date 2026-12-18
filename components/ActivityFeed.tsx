@@ -18,7 +18,7 @@ export function EventLine({ e }: { e: ActivityEvent }) {
 
 export default function ActivityFeed({ events }: { events: ActivityEvent[] }) {
   return (
-    <details className="feed" open>
+    <details className="feed">
       <summary>Recent activity ({events.length})</summary>
       {events.length === 0 ? (
         <p className="empty">No edits recorded yet.</p>
@@ -34,8 +34,9 @@ export default function ActivityFeed({ events }: { events: ActivityEvent[] }) {
 }
 
 /** Expandable history for one item. */
-export function ItemHistory({ itemId, tick }: { itemId: string; tick: number }) {
-  const [open, setOpen] = useState(false);
+export function ItemHistory({ itemId, tick, open: forceOpen }: { itemId: string; tick: number; open?: boolean }) {
+  const [openState, setOpen] = useState(false);
+  const open = forceOpen || openState;
   const [events, setEvents] = useState<ActivityEvent[] | null>(null);
 
   useEffect(() => {
@@ -52,9 +53,11 @@ export function ItemHistory({ itemId, tick }: { itemId: string; tick: number }) 
 
   return (
     <div className="hist">
-      <button className="linkbtn" onClick={() => setOpen((o) => !o)}>
-        {open ? "Hide history" : "History"}
-      </button>
+      {!forceOpen && (
+        <button className="linkbtn" onClick={() => setOpen((o) => !o)}>
+          {open ? "Hide history" : "History"}
+        </button>
+      )}
       {open &&
         (events === null ? (
           <span className="empty"> Loading…</span>
