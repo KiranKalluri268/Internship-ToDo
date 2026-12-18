@@ -59,7 +59,16 @@ export default function ItemRow(p: Props) {
   };
 
   return (
-    <div title={p.hint} className={`row ${done ? "is-done" : ""} ${p.className ?? ""}`}>
+    <div
+      title={p.hint}
+      className={`row ${done ? "is-done" : ""} ${p.className ?? ""}`}
+      // The whole row is the click target; controls inside it keep their own behaviour.
+      onClick={(e) => {
+        if (!p.onOpen || editing) return;
+        if ((e.target as HTMLElement).closest("button, input, select, a, label, .handle, .menu")) return;
+        p.onOpen();
+      }}
+    >
       {p.lead}
       <input type="checkbox" checked={done} onChange={p.onToggle} aria-label="Mark complete" />
       <div
@@ -69,7 +78,6 @@ export default function ItemRow(p: Props) {
               role: "button",
               tabIndex: 0,
               "aria-expanded": !!p.expanded,
-              onClick: p.onOpen,
               onKeyDown: (e: React.KeyboardEvent) => {
                 if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
                   e.preventDefault();

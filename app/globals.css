@@ -193,3 +193,5 @@ input[type=checkbox] { accent-color: var(--green); width: 17px; height: 17px; }
 .skel-list i:nth-child(1) { width: 90%; } .skel-list i:nth-child(2) { width: 75%; } .skel-list i:nth-child(3) { width: 60%; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .collapse, .skel-list i { transition: none; animation: none; } }
+
+.row:has(> .row-main.clickable) { cursor: pointer; }
