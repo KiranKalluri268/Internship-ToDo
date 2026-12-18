@@ -95,3 +95,44 @@ input:not([type=checkbox]), select { font: inherit; color: inherit; background: 
 .menu-pop button:hover:not(:disabled) { background: var(--bg); }
 .menu-pop button:disabled { opacity: .35; cursor: default; }
 .menu-pop button.danger { color: var(--red); }
+
+/* ---- design pass: calmer, less text ---- */
+body { font-size: 14.5px; }
+header { margin-bottom: 8px; }
+h1 { font-size: 20px; letter-spacing: -.01em; }
+.tools { align-items: center; }
+.user { background: none; border: 1px solid transparent; border-radius: 999px; padding: 3px 10px 3px 3px; }
+.user:hover { background: var(--card); border-color: var(--line); }
+.avatar { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; }
+@media (max-width: 600px) { .user-name { display: none; } }
+.status { opacity: .8; }
+.status.saved { opacity: .5; }
+.tabs { margin-bottom: 14px; }
+.feed { background: none; border: 0; padding: 0; margin-bottom: 10px; }
+.feed summary { font-size: 13px; font-weight: 500; color: var(--muted); }
+.feed[open] { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
+.month { margin-bottom: 20px; }
+.month h2 { font-size: 15px; }
+.week { padding: 6px 12px 8px; margin-bottom: 6px; }
+.week.is-empty { background: none; border-style: dashed; padding: 4px 12px; display: flex; align-items: baseline; gap: 10px; }
+.week.is-empty h3 { margin: 0; }
+.week.is-empty .drop-empty { padding: 0; font-size: 12px; }
+.week.current { box-shadow: 0 0 0 1px var(--accent) inset; }
+.row { padding: 5px 4px; }
+.row-actions { flex-wrap: nowrap; }
+.menu .ic { opacity: .55; }
+.row:hover .menu .ic, .menu .ic:focus-visible, .menu .ic[aria-expanded=true] { opacity: 1; }
+@media (hover: hover) {
+  .handle { opacity: .35; }
+  .row:hover .handle { opacity: 1; }
+}
+@media (max-width: 600px) {
+  .row { flex-wrap: nowrap; }
+  .row-actions { width: auto; padding-left: 0; }
+}
+.menu-field { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-top: 1px solid var(--line); margin-top: 4px; font-size: 12px; color: var(--muted); }
+.menu-field .wsel { max-width: 100%; width: 100%; }
+.menu-pop { min-width: 200px; }
+.menu-pop button.danger { border-top: 1px solid var(--line); border-radius: 0 0 6px 6px; }
+.meta { padding: 0 6px 6px 40px; }
+.ptag { white-space: nowrap; }

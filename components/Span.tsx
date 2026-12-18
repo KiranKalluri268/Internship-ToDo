@@ -2,7 +2,7 @@ import { Item } from "@/lib/types";
 import { WeekKey, shortLabel } from "@/lib/weeks";
 
 /** Mini timeline: start week → moved-to / completed week. */
-export default function Span({ item, now }: { item: Item; now: WeekKey }) {
+export default function Span({ item, now, always }: { item: Item; now: WeekKey; always?: boolean }) {
   const s = shortLabel(item.startWeek);
   if (item.doneWeek) {
     const d = shortLabel(item.doneWeek);
@@ -26,6 +26,7 @@ export default function Span({ item, now }: { item: Item; now: WeekKey }) {
     );
   }
   const overdue = item.plannedWeek < now;
+  if (!overdue && !always) return null; // on-schedule items need no badge
   return (
     <span className={"span " + (overdue ? "overdue" : "planned")}>
       {overdue ? "Overdue · " : "Planned "}

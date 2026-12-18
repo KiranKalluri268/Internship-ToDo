@@ -52,6 +52,7 @@ export default function TasksView({ tasks, actions, now }: { tasks: Task[]; acti
                     <ItemRow
                       item={t}
                       now={now}
+                      showWeek
                       className="task-row"
                       lead={
                         <>
@@ -87,6 +88,7 @@ export default function TasksView({ tasks, actions, now }: { tasks: Task[]; acti
                                   <ItemRow
                                     item={s}
                                     now={now}
+                                    showWeek
                                     className="sub-row"
                                     lead={h}
                                     onToggle={() => actions.toggle(t.id, s.id)}
