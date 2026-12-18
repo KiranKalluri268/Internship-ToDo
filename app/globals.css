@@ -183,3 +183,13 @@ input[type=checkbox] { accent-color: var(--green); width: 17px; height: 17px; }
 .drop-line::before { content: ""; position: absolute; left: 0; right: 0; top: -2px; height: 4px; border-radius: 4px; background: var(--accent); box-shadow: 0 0 0 3px rgba(255,106,61,.18); }
 .drop-line::after { content: ""; position: absolute; left: -4px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
 .week.over, .over-item { outline: none; }
+
+/* smooth expand / collapse */
+.collapse { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .28s cubic-bezier(.2,.8,.2,1), opacity .22s ease; }
+.collapse.open { grid-template-rows: 1fr; opacity: 1; }
+.collapse-inner { overflow: hidden; min-height: 0; }
+.skel-list { display: grid; gap: 8px; padding: 6px 0; }
+.skel-list i { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--line) 25%, #edf3fb 50%, var(--line) 75%); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+.skel-list i:nth-child(1) { width: 90%; } .skel-list i:nth-child(2) { width: 75%; } .skel-list i:nth-child(3) { width: 60%; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .collapse, .skel-list i { transition: none; animation: none; } }

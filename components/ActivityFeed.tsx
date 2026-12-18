@@ -52,7 +52,12 @@ export function ItemHistory({ itemId, tick }: { itemId: string; tick: number }) 
     };
   }, [itemId, tick, shown]);
 
-  if (events === null) return <p className="empty">Loading…</p>;
+  if (events === null)
+    return (
+      <div className="skel-list" aria-busy="true" aria-label="Loading history">
+        <i /> <i /> <i />
+      </div>
+    );
   if (events.length === 0) return <p className="empty">No edits recorded.</p>;
   return (
     <div className="hist">

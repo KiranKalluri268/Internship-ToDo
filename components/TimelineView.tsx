@@ -21,6 +21,7 @@ import { Subtask, Task, locWeek } from "@/lib/types";
 import { Actions } from "@/lib/store";
 import { WeekKey, addMonths, monthKey, monthLabel, monthRange, rangeLabel, shortLabel, weeksOfMonth } from "@/lib/weeks";
 import ItemRow from "./ItemRow";
+import Collapse from "./Collapse";
 import ActivityFeed, { ItemHistory } from "./ActivityFeed";
 import { actorName, type ActivityEvent } from "@/lib/activity";
 import { when } from "@/lib/useActivity";
@@ -84,11 +85,11 @@ function TlItem({ entry, now, actions, last, tick, first, lastInWeek, open: show
         expanded={showHist}
         hint={last ? `Last edit: ${actorName(last.actor)} ${last.summary} · ${when(last.at)}` : undefined}
       />
-      {showHist && (
+      <Collapse open={showHist}>
         <div className="meta">
           <ItemHistory itemId={sub.id} tick={tick} />
         </div>
-      )}
+      </Collapse>
     </div>
   );
 }
@@ -272,7 +273,7 @@ export default function TimelineView({
                       )}
                     </button>
                   </h3>
-                  {!shut && (
+                  <Collapse open={!shut}>
                     <>
                   {list.length === 0 && gl.length === 0 && <div className="drop-empty">Empty</div>}
                   {list.map((entry, i) => (
@@ -290,7 +291,7 @@ export default function TimelineView({
                     </div>
                   ))}
                     </>
-                  )}
+                  </Collapse>
                 </WeekBox>
               );
             })}

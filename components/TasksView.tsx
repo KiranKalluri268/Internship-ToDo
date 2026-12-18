@@ -9,6 +9,7 @@ import { WeekKey } from "@/lib/weeks";
 import AddForm from "./AddForm";
 import { useState } from "react";
 import ItemRow from "./ItemRow";
+import Collapse from "./Collapse";
 import { ItemHistory } from "./ActivityFeed";
 import { SortableBox } from "./Sortable";
 
@@ -23,11 +24,11 @@ function SubItem({ sub, handle, tick, open, onToggleOpen, ...rest }: Omit<React.
   return (
     <>
       <ItemRow {...rest} item={sub} lead={handle} className="sub-row" showWeek onOpen={onToggleOpen} expanded={open} />
-      {open && (
+      <Collapse open={open}>
         <div className="meta">
           <ItemHistory itemId={sub.id} tick={tick} />
         </div>
-      )}
+      </Collapse>
     </>
   );
 }
@@ -97,7 +98,7 @@ export default function TasksView({ tasks, actions, now, tick }: { tasks: Task[]
                       canUp={ti > 0}
                       canDown={ti < tasks.length - 1}
                     />
-                    {t.open && (
+                    <Collapse open={t.open}>
                       <div className="subs">
                         <DndContext sensors={inner} collisionDetection={closestCenter} onDragEnd={onSubEnd(t)}>
                           <SortableContext items={t.subtasks.map((s) => s.id)} strategy={verticalListSortingStrategy}>
@@ -132,7 +133,7 @@ export default function TasksView({ tasks, actions, now, tick }: { tasks: Task[]
                           onAdd={(title, week) => actions.addSub(t.id, title, week)}
                         />
                       </div>
-                    )}
+                    </Collapse>
                   </>
                 )}
               </SortableBox>
