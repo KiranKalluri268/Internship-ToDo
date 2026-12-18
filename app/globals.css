@@ -159,3 +159,15 @@ input[type=checkbox] { accent-color: var(--green); width: 17px; height: 17px; }
 .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: 999px; transition: width .4s ease; }
 .progress.all .bar > i { background: linear-gradient(90deg, #10b981, #34d399); }
 .progress.all { background: linear-gradient(135deg, #fff, #e8fbf2); border-color: #a7f3d0; }
+
+/* hover affordance for clickable rows */
+.row:has(> .row-main.clickable) { transition: background .12s, box-shadow .12s; }
+.row:has(> .row-main.clickable):hover { background: #eaf2ff; box-shadow: inset 3px 0 0 var(--accent); }
+.row:has(> .row-main.clickable):hover .title { color: var(--accent); }
+.row-main.clickable:hover .title { text-decoration: none; }
+.row-main.clickable:active { transform: translateY(1px); }
+.menu .ic:hover:not(:disabled), .handle:hover { background: #dbe7f5; }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary:hover { color: var(--on-accent); }
+.tabs button:hover:not(.on) { color: var(--fg); }
+.menu-pop button:hover:not(:disabled) { background: #eaf2ff; }

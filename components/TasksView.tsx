@@ -70,6 +70,8 @@ export default function TasksView({ tasks, actions, now, tick }: { tasks: Task[]
                       item={t}
                       now={now}
                       showWeek
+                      onOpen={() => actions.toggleOpen(t.id)}
+                      expanded={t.open}
                       className="task-row"
                       lead={
                         <>
