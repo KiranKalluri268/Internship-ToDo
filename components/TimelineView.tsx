@@ -1,10 +1,12 @@
 "use client";
 
-import { ReactNode, useEffect, useMemo, useState } from "react";
+import { Fragment, ReactNode, useEffect, useMemo, useState } from "react";
 import {
   CollisionDetection,
   DndContext,
   DragEndEvent,
+  DragMoveEvent,
+  DragOverEvent,
   DragOverlay,
   PointerSensor,
   KeyboardSensor,
@@ -45,7 +47,7 @@ function WeekBox({ id, className, children }: { id: string; className: string; c
   );
 }
 
-function TlItem({ entry, now, actions, hot, last, tick, first, lastInWeek }: { first: boolean; lastInWeek: boolean; entry: Entry; now: WeekKey; actions: Actions; hot: boolean; last?: ActivityEvent; tick: number }) {
+function TlItem({ entry, now, actions, last, tick, first, lastInWeek }: { first: boolean; lastInWeek: boolean; entry: Entry; now: WeekKey; actions: Actions; last?: ActivityEvent; tick: number }) {
   const { task, sub } = entry;
   const done = !!sub.doneWeek;
   const [showHist, setShowHist] = useState(false);
@@ -65,7 +67,6 @@ function TlItem({ entry, now, actions, hot, last, tick, first, lastInWeek }: { f
         drop.setNodeRef(n);
       }}
       style={{ opacity: drag.isDragging ? 0.35 : 1 }}
-      className={hot ? "over-item" : ""}
     >
       <ItemRow
         item={sub}
@@ -135,7 +136,8 @@ export default function TimelineView({
   last: Record<string, ActivityEvent>;
   tick: number;
 }) {
-  const [overId, setOverId] = useState<string | null>(null);
+  // Exactly where a drop would land: in `week`, before item `before` (null = at the end).
+  const [target, setTarget] = useState<{ week: WeekKey; before: string | null } | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   useEffect(() => {
@@ -180,25 +182,30 @@ export default function TimelineView({
     entries.filter((e) => locWeek(e.sub) === w).sort((a, b) => a.sub.tlOrder - b.sub.tlOrder);
   const ghosts = (w: WeekKey) => entries.filter((e) => e.sub.startWeek === w && locWeek(e.sub) !== w);
 
-  const overWeek = useMemo(() => {
-    if (!overId) return null;
-    if (overId.startsWith(WEEK)) return overId.slice(WEEK.length);
-    const e = entries.find((x) => x.sub.id === overId);
-    return e ? locWeek(e.sub) : null;
-  }, [overId, entries]);
-
-  const end = ({ active, over }: DragEndEvent) => {
-    setOverId(null);
-    setActiveId(null);
-    if (!over) return;
-    const a = entries.find((e) => e.sub.id === active.id);
-    if (!a) return;
+  /** Work out the insertion point from the pointer: upper half of a row = before it, lower half = after it. */
+  const dropTarget = (e: DragMoveEvent | DragOverEvent | DragEndEvent) => {
+    const { over, active } = e;
+    if (!over) return null;
     const id = String(over.id);
-    if (id.startsWith(WEEK)) actions.moveInTimeline(a.task.id, a.sub.id, id.slice(WEEK.length), null);
-    else if (id !== a.sub.id) {
-      const t = entries.find((e) => e.sub.id === id);
-      if (t) actions.moveInTimeline(a.task.id, a.sub.id, locWeek(t.sub), id);
-    }
+    if (id.startsWith(WEEK)) return { week: id.slice(WEEK.length), before: null };
+    const t = entries.find((x) => x.sub.id === id);
+    if (!t || id === String(active.id)) return null;
+    const week = locWeek(t.sub);
+    const ev = e.activatorEvent as Partial<PointerEvent>;
+    const tr = active.rect.current.translated;
+    const y = typeof ev.clientY === "number" ? ev.clientY + e.delta.y : tr ? tr.top + tr.height / 2 : null;
+    if (y === null || y < over.rect.top + over.rect.height / 2) return { week, before: id };
+    const rest = inWeek(week).filter((x) => x.sub.id !== active.id);
+    const i = rest.findIndex((x) => x.sub.id === id);
+    return { week, before: rest[i + 1]?.sub.id ?? null };
+  };
+
+  const end = (e: DragEndEvent) => {
+    const t = dropTarget(e);
+    setTarget(null);
+    setActiveId(null);
+    const a = entries.find((x) => x.sub.id === e.active.id);
+    if (t && a) actions.moveInTimeline(a.task.id, a.sub.id, t.week, t.before);
   };
 
   if (entries.length === 0)
@@ -216,9 +223,10 @@ export default function TimelineView({
       sensors={sensors}
       collisionDetection={collision}
       onDragStart={(e) => setActiveId(String(e.active.id))}
-      onDragOver={(e) => setOverId(e.over ? String(e.over.id) : null)}
+      onDragMove={(e) => setTarget(dropTarget(e))}
+      onDragOver={(e) => setTarget(dropTarget(e))}
       onDragCancel={() => {
-        setOverId(null);
+        setTarget(null);
         setActiveId(null);
       }}
       onDragEnd={end}
@@ -244,7 +252,7 @@ export default function TimelineView({
                 <WeekBox
                   key={w}
                   id={w}
-                  className={`week ${list.length === 0 && gl.length === 0 ? "is-empty" : ""} ${w === now ? "current" : ""} ${overWeek === w && activeId ? "over" : ""}`}
+                  className={`week ${list.length === 0 && gl.length === 0 ? "is-empty" : ""} ${w === now ? "current" : ""}`}
                 >
                   <h3>
                     <button
@@ -268,8 +276,12 @@ export default function TimelineView({
                     <>
                   {list.length === 0 && gl.length === 0 && <div className="drop-empty">Empty</div>}
                   {list.map((entry, i) => (
-                    <TlItem first={i === 0} lastInWeek={i === list.length - 1} key={entry.sub.id} entry={entry} now={now} actions={actions} last={last[entry.sub.id]} tick={tick} hot={overId === entry.sub.id && !!activeId && activeId !== entry.sub.id} />
+                    <Fragment key={entry.sub.id}>
+                      {activeId && target?.week === w && target.before === entry.sub.id && <div className="drop-line" />}
+                      <TlItem first={i === 0} lastInWeek={i === list.length - 1} entry={entry} now={now} actions={actions} last={last[entry.sub.id]} tick={tick} />
+                    </Fragment>
                   ))}
+                  {activeId && target?.week === w && target.before === null && <div className="drop-line" />}
                   {gl.map(({ task, sub }) => (
                     <div key={"g" + sub.id} className="ghost">
                       ↗ <b>{sub.title}</b> started here —{" "}
