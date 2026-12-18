@@ -197,3 +197,16 @@ input[type=checkbox] { accent-color: var(--green); width: 17px; height: 17px; }
 .row:has(> .row-main.clickable) { cursor: pointer; }
 
 .collapse.open.settled .collapse-inner { overflow: visible; }
+
+/* Unplanned items and the week footer */
+.span.unplanned { background: #eef2f7; color: var(--muted); }
+.week-foot { margin-top: 4px; }
+.week-foot-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn.small { padding: 3px 10px; font-size: 12.5px; }
+.btn.ghost { background: transparent; border-style: dashed; color: var(--muted); }
+.picker { margin-top: 6px; border: 1px solid var(--line); border-radius: 10px; padding: 6px; background: #f8fbff; max-height: 260px; overflow: auto; }
+.picker-empty { margin: 4px 6px; font-size: 13px; color: var(--muted); }
+.picker-task { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 6px 8px 2px; }
+.picker-item { display: flex; gap: 8px; width: 100%; text-align: left; border: 0; background: transparent; padding: 6px 8px; border-radius: 8px; color: var(--fg); }
+.picker-item span { color: var(--accent); font-weight: 700; }
+.picker-item:hover { background: #eaf2ff; }

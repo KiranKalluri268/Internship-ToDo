@@ -46,6 +46,15 @@ export const addMonths = (mkey: string, n: number): string => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 };
 
+/** The week n weeks after (or before, if negative) the given one. */
+export function shiftWeek(k: WeekKey, n: number): WeekKey {
+  const { y, m, w } = parse(k);
+  const total = w - 1 + n;
+  const mm = addMonths(`${y}-${String(m + 1).padStart(2, "0")}`, Math.floor(total / 4));
+  const [yy, mo] = mm.split("-").map(Number);
+  return mk(yy, mo - 1, (((total % 4) + 4) % 4) + 1);
+}
+
 /** Contiguous list of month keys from a to b inclusive. */
 export const monthRange = (a: string, b: string): string[] => {
   const out: string[] = [];

@@ -1,7 +1,8 @@
 // Pure task operations used by the MCP server. All functions return a new tasks array.
 import { Task, Subtask, Item, locWeek } from "./types";
-import { WeekKey, mk, parse, shortLabel, addMonths } from "./weeks";
+import { WeekKey, mk, parse, shortLabel, shiftWeek } from "./weeks";
 
+export { shiftWeek };
 export class UserError extends Error {}
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -14,15 +15,6 @@ export function nowWeek(date = new Date()): WeekKey {
     .formatToParts(date)
     .reduce<Record<string, string>>((a, p) => ((a[p.type] = p.value), a), {});
   return mk(+parts.year, +parts.month - 1, Math.min(4, Math.ceil(+parts.day / 7)));
-}
-
-export function shiftWeek(k: WeekKey, n: number): WeekKey {
-  let { y, m, w } = parse(k);
-  const total = w - 1 + n;
-  const monthShift = Math.floor(total / 4);
-  const mm = addMonths(`${y}-${String(m + 1).padStart(2, "0")}`, monthShift);
-  const [yy, mo] = mm.split("-").map(Number);
-  return mk(yy, mo - 1, (((total % 4) + 4) % 4) + 1);
 }
 
 /** Accepts "2026-12-3", "Dec W3", "Dec 2026 W3", "this week", "next week", "last week", "+2 weeks". */
@@ -47,7 +39,13 @@ export function parseWeek(input: string, now = nowWeek()): WeekKey {
   throw new UserError(`Couldn't understand week "${input}". Use e.g. "2026-12-3", "Dec W3", "this week", "next week", "+2 weeks".`);
 }
 
-export const weekLabel = (k: WeekKey) => `${shortLabel(k)} (${k})`;
+export const weekLabel = (k: WeekKey | null) => (k ? `${shortLabel(k)} (${k})` : "unplanned");
+
+const NONE = ["none", "unplanned", "no week", "unschedule", "backlog"];
+/** Like parseWeek, but "none"/"unplanned" gives null. */
+export function parseWeekOrNone(input: string, now = nowWeek()): WeekKey | null {
+  return NONE.includes(input.trim().toLowerCase()) ? null : parseWeek(input, now);
+}
 
 type Found = { task: Task; sub?: Subtask };
 
@@ -84,12 +82,12 @@ const patch = (tasks: Task[], f: Found, fn: (i: Item) => Item): Task[] =>
 
 const name = (f: Found) => `"${(f.sub ?? f.task).title}"`;
 
-export function addTask(tasks: Task[], title: string, week: WeekKey) {
+export function addTask(tasks: Task[], title: string, week: WeekKey | null) {
   const t: Task = { id: uid(), title: title.trim(), startWeek: week, plannedWeek: week, doneWeek: null, subtasks: [], open: true };
-  return { tasks: [...tasks, t], message: `Added task "${t.title}" (${t.id}) starting ${weekLabel(week)}.` };
+  return { tasks: [...tasks, t], message: `Added task "${t.title}" (${t.id}) ${week ? ` starting ${weekLabel(week)}` : " (unplanned)"}.` };
 }
 
-export function addSubtask(tasks: Task[], parentRef: string, title: string, week: WeekKey) {
+export function addSubtask(tasks: Task[], parentRef: string, title: string, week: WeekKey | null) {
   const p = find(tasks, parentRef);
   if (p.sub) throw new UserError(`"${parentRef}" is a subtask; subtasks can't be nested.`);
   const s: Subtask = {
@@ -97,7 +95,7 @@ export function addSubtask(tasks: Task[], parentRef: string, title: string, week
   };
   return {
     tasks: tasks.map((t) => (t.id === p.task.id ? { ...t, open: true, subtasks: [...t.subtasks, s] } : t)),
-    message: `Added subtask "${s.title}" (${s.id}) to "${p.task.title}" starting ${weekLabel(week)}.`,
+    message: `Added subtask "${s.title}" (${s.id}) to "${p.task.title}"${week ? ` starting ${weekLabel(week)}` : " (unplanned)"}.`,
   };
 }
 
@@ -112,15 +110,17 @@ export function setDone(tasks: Task[], ref: string, done: boolean, now: WeekKey,
   };
 }
 
-export function moveToWeek(tasks: Task[], ref: string, week: WeekKey, parentRef?: string) {
+export function moveToWeek(tasks: Task[], ref: string, week: WeekKey | null, parentRef?: string) {
   const f = find(tasks, ref, parentRef);
   const item = f.sub ?? f.task;
   if (item.doneWeek) throw new UserError(`${name(f)} is done; mark it not done before moving it.`);
   return {
-    tasks: patch(tasks, f, (i) => ({ ...i, plannedWeek: week })),
-    message: `Moved ${name(f)} from ${weekLabel(item.plannedWeek)} to ${weekLabel(week)}${
-      week === item.startWeek ? " (back to its start week)" : ` (started ${weekLabel(item.startWeek)})`
-    }.`,
+    tasks: patch(tasks, f, (i) => ({ ...i, plannedWeek: week, startWeek: i.startWeek ?? week })),
+    message: week
+      ? `Moved ${name(f)} from ${weekLabel(item.plannedWeek)} to ${weekLabel(week)}${
+          item.startWeek && week !== item.startWeek ? ` (started ${weekLabel(item.startWeek)})` : ""
+        }.`
+      : `Moved ${name(f)} out of the timeline (now unplanned).`,
   };
 }
 
@@ -160,15 +160,15 @@ export function reorder(tasks: Task[], ref: string, position: number, parentRef?
   return { tasks: next, message: `Moved ${name(f)} to position ${position}.` };
 }
 
-export type Status = "done" | "overdue" | "moved" | "planned";
+export type Status = "done" | "overdue" | "moved" | "planned" | "unplanned";
 export const statusOf = (i: Item, now: WeekKey): Status =>
-  i.doneWeek ? "done" : i.plannedWeek < now ? "overdue" : i.plannedWeek !== i.startWeek ? "moved" : "planned";
+  i.doneWeek ? "done" : !i.plannedWeek ? "unplanned" : i.plannedWeek < now ? "overdue" : i.plannedWeek !== i.startWeek ? "moved" : "planned";
 
 const view = (i: Item, now: WeekKey) => ({
   id: i.id,
   title: i.title,
   status: statusOf(i, now),
-  start: weekLabel(i.startWeek),
+  start: i.startWeek ? weekLabel(i.startWeek) : null,
   planned: weekLabel(i.plannedWeek),
   done: i.doneWeek ? weekLabel(i.doneWeek) : null,
 });

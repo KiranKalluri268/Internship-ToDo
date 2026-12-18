@@ -3,10 +3,10 @@ import type { WeekKey } from "./weeks";
 export interface Item {
   id: string;
   title: string;
-  /** Week it originally started in (never changes). */
-  startWeek: WeekKey;
-  /** Week it is currently planned for (differs from startWeek when moved). */
-  plannedWeek: WeekKey;
+  /** Week it was first planned for, or null if it has never been planned. */
+  startWeek: WeekKey | null;
+  /** Week it is currently planned for, or null while unplanned (not on the timeline). */
+  plannedWeek: WeekKey | null;
   /** Week it was completed in, or null if not complete. */
   doneWeek: WeekKey | null;
 }
@@ -21,5 +21,5 @@ export interface Task extends Item {
   open: boolean;
 }
 
-/** The week an item currently sits in on the timeline. */
-export const locWeek = (i: Item): WeekKey => i.doneWeek ?? i.plannedWeek;
+/** The week an item currently sits in on the timeline, or null if it isn't on it. */
+export const locWeek = (i: Item): WeekKey | null => i.doneWeek ?? i.plannedWeek;

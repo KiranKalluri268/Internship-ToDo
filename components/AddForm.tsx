@@ -12,11 +12,11 @@ export default function AddForm({
 }: {
   placeholder: string;
   now: WeekKey;
-  onAdd: (title: string, week: WeekKey) => void;
+  onAdd: (title: string, week: WeekKey | null) => void;
   compact?: boolean;
 }) {
   const [title, setTitle] = useState("");
-  const [week, setWeek] = useState<WeekKey>(now);
+  const [week, setWeek] = useState<WeekKey | null>(null);
 
   const submit = () => {
     const t = title.trim();
@@ -34,7 +34,7 @@ export default function AddForm({
       }}
     >
       <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={placeholder} />
-      <WeekSelect value={week} now={now} onChange={setWeek} title="Start week" />
+      <WeekSelect value={week} allowNone now={now} onChange={setWeek} title="Week (leave unplanned to schedule later)" />
       <button type="submit" className="btn primary">
         Add
       </button>

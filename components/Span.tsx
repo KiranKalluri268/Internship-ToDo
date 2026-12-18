@@ -3,12 +3,12 @@ import { WeekKey, shortLabel } from "@/lib/weeks";
 
 /** Mini timeline: start week → moved-to / completed week. */
 export default function Span({ item, now, always }: { item: Item; now: WeekKey; always?: boolean }) {
-  const s = shortLabel(item.startWeek);
+  const s = item.startWeek ? shortLabel(item.startWeek) : "";
   if (item.doneWeek) {
     const d = shortLabel(item.doneWeek);
     return (
       <span className="span done" title="Completed">
-        {item.doneWeek === item.startWeek ? (
+        {!item.startWeek || item.doneWeek === item.startWeek ? (
           <>✓ Done {d}</>
         ) : (
           <>
@@ -17,6 +17,13 @@ export default function Span({ item, now, always }: { item: Item; now: WeekKey; 
         )}
       </span>
     );
+  }
+  if (!item.plannedWeek) {
+    return always ? (
+      <span className="span unplanned" title="Not on the timeline yet">
+        Unplanned
+      </span>
+    ) : null;
   }
   if (item.plannedWeek !== item.startWeek) {
     return (

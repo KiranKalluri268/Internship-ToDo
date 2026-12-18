@@ -11,7 +11,9 @@ interface Props {
   now: WeekKey;
   onToggle: () => void;
   onRename: (t: string) => void;
-  onMove: (w: WeekKey) => void;
+  onMove: (w: WeekKey | null) => void;
+  /** Timeline only: take the item off the timeline (back to unplanned). */
+  onUnplan?: () => void;
   onDelete: () => void;
   onOpen?: () => void;
   expanded?: boolean;
@@ -141,12 +143,18 @@ export default function ItemRow(p: Props) {
                 <span>Week</span>
                 <WeekSelect
                   value={p.item.plannedWeek}
+                  allowNone={!p.onUnplan}
                   now={p.now}
                   onChange={(w) => run(() => p.onMove(w))}
                   disabled={done}
                   title={done ? "Un-complete to move" : "Move to another week"}
                 />
               </label>
+              {p.onUnplan && !done && (
+                <button role="menuitem" onClick={() => run(p.onUnplan!)}>
+                  Remove from timeline
+                </button>
+              )}
               <button role="menuitem" className="danger" onClick={() => run(p.onDelete)}>
                 Delete
               </button>

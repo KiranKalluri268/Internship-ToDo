@@ -75,7 +75,8 @@ function TlItem({ entry, now, actions, last, tick, first, lastInWeek, open: show
         tag={<span className="ptag">{task.title}</span>}
         onToggle={() => actions.toggle(task.id, sub.id)}
         onRename={(t) => actions.rename(task.id, sub.id, t)}
-        onMove={(wk) => actions.moveInTimeline(task.id, sub.id, wk, null)}
+        onMove={(wk) => (wk ? actions.moveInTimeline(task.id, sub.id, wk, null) : actions.moveWeek(task.id, sub.id, null))}
+        onUnplan={() => actions.moveWeek(task.id, sub.id, null)}
         onDelete={() => actions.remove(task.id, sub.id)}
         onUp={() => actions.nudgeInTimeline(sub.id, -1)}
         onDown={() => actions.nudgeInTimeline(sub.id, 1)}
@@ -88,6 +89,60 @@ function TlItem({ entry, now, actions, last, tick, first, lastInWeek, open: show
       <Collapse open={showHist}>
         <div className="meta">
           <ItemHistory itemId={sub.id} tick={tick} />
+        </div>
+      </Collapse>
+    </div>
+  );
+}
+
+/** Footer of a week: pick unplanned subtasks to schedule here, and carry unfinished work forward. */
+function WeekFooter({ week, now, unplanned, unfinished, onPick, onRoll }: {
+  week: WeekKey;
+  now: WeekKey;
+  unplanned: Entry[];
+  unfinished: number;
+  onPick: (e: Entry) => void;
+  onRoll: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const byTask = new Map<string, Entry[]>();
+  for (const e of unplanned) byTask.set(e.task.id, [...(byTask.get(e.task.id) ?? []), e]);
+  return (
+    <div className="week-foot">
+      <div className="week-foot-actions">
+        <button type="button" className="btn ghost small" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          {open ? "Close" : "+ Add task"}
+        </button>
+        {week <= now && unfinished > 0 && (
+          <button type="button" className="btn ghost small" onClick={onRoll} title="Move everything not done to the next week">
+            Move {unfinished} unfinished to next week →
+          </button>
+        )}
+      </div>
+      <Collapse open={open}>
+        <div className="picker">
+          {unplanned.length === 0 ? (
+            <p className="picker-empty">No unplanned subtasks. Add subtasks in the Tasks tab and leave their week as Unplanned.</p>
+          ) : (
+            [...byTask.values()].map((list) => (
+              <div key={list[0].task.id} className="picker-group">
+                <div className="picker-task">{list[0].task.title}</div>
+                {list.map((e) => (
+                  <button
+                    key={e.sub.id}
+                    type="button"
+                    className="picker-item"
+                    onClick={() => {
+                      onPick(e);
+                      if (unplanned.length === 1) setOpen(false);
+                    }}
+                  >
+                    <span>+</span> {e.sub.title}
+                  </button>
+                ))}
+              </div>
+            ))
+          )}
         </div>
       </Collapse>
     </div>
@@ -171,6 +226,7 @@ export default function TimelineView({
     let hi = addMonths(nowM, 2);
     for (const { sub } of entries) {
       for (const w of [sub.startWeek, locWeek(sub)]) {
+        if (!w) continue;
         const m = monthKey(w);
         if (m < lo) lo = m;
         if (m > hi) hi = m;
@@ -181,7 +237,8 @@ export default function TimelineView({
 
   const inWeek = (w: WeekKey) =>
     entries.filter((e) => locWeek(e.sub) === w).sort((a, b) => a.sub.tlOrder - b.sub.tlOrder);
-  const ghosts = (w: WeekKey) => entries.filter((e) => e.sub.startWeek === w && locWeek(e.sub) !== w);
+  const ghosts = (w: WeekKey) => entries.filter((e) => e.sub.startWeek === w && locWeek(e.sub) && locWeek(e.sub) !== w);
+  const unplanned = entries.filter((e) => !locWeek(e.sub));
 
   /** Work out the insertion point from the pointer: upper half of a row = before it, lower half = after it. */
   const dropTarget = (e: DragMoveEvent | DragOverEvent | DragEndEvent) => {
@@ -192,6 +249,7 @@ export default function TimelineView({
     const t = entries.find((x) => x.sub.id === id);
     if (!t || id === String(active.id)) return null;
     const week = locWeek(t.sub);
+    if (!week) return null;
     const ev = e.activatorEvent as Partial<PointerEvent>;
     const tr = active.rect.current.translated;
     const y = typeof ev.clientY === "number" ? ev.clientY + e.delta.y : tr ? tr.top + tr.height / 2 : null;
@@ -213,7 +271,7 @@ export default function TimelineView({
     return (
       <>
         <ActivityFeed events={events} />
-        <p className="empty">No subtasks yet. Add subtasks in the Tasks tab and they show up here by week.</p>
+        <p className="empty">No subtasks yet. Add subtasks in the Tasks tab, then schedule them here with "+ Add task" on any week.</p>
       </>
     );
 
@@ -235,7 +293,7 @@ export default function TimelineView({
       <WeekProgress entries={entries} now={now} />
       <ActivityFeed events={events} />
       {months.map((m) => {
-        const inMonth = entries.filter((e) => monthKey(locWeek(e.sub)) === m);
+        const inMonth = entries.filter((e) => { const l = locWeek(e.sub); return !!l && monthKey(l) === m; });
         const doneCount = inMonth.filter((e) => e.sub.doneWeek).length;
         return (
           <section key={m} className="month">
@@ -286,10 +344,18 @@ export default function TimelineView({
                   {gl.map(({ task, sub }) => (
                     <div key={"g" + sub.id} className="ghost">
                       ↗ <b>{sub.title}</b> started here —{" "}
-                      {sub.doneWeek ? `completed ${shortLabel(sub.doneWeek)}` : `moved to ${shortLabel(sub.plannedWeek)}`}
+                      {sub.doneWeek ? `completed ${shortLabel(sub.doneWeek)}` : `moved to ${sub.plannedWeek ? shortLabel(sub.plannedWeek) : "unplanned"}`}
                       <span className="ptag">{task.title}</span>
                     </div>
                   ))}
+                  <WeekFooter
+                    week={w}
+                    now={now}
+                    unplanned={unplanned}
+                    unfinished={list.filter((e) => !e.sub.doneWeek).length}
+                    onPick={(e) => actions.moveInTimeline(e.task.id, e.sub.id, w, null)}
+                    onRoll={() => actions.rollOver(w)}
+                  />
                     </>
                   </Collapse>
                 </WeekBox>

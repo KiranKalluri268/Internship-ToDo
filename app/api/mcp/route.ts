@@ -34,9 +34,9 @@ function buildServer(actor: Actor) {
   server.registerTool(
     "list_tasks",
     {
-      description: "List tasks and subtasks with ids, status (planned/moved/overdue/done) and start/planned/done weeks.",
+      description: "List tasks and subtasks with ids, status (unplanned/planned/moved/overdue/done) and start/planned/done weeks.",
       inputSchema: {
-        status: z.enum(["all", "open", "done", "overdue", "moved", "planned"]).optional().describe("Filter. Default all."),
+        status: z.enum(["all", "open", "done", "overdue", "moved", "planned", "unplanned"]).optional().describe("Filter. Default all."),
         week: z.string().optional().describe("Only items currently sitting in this week. " + weekDoc),
       },
       annotations: { readOnlyHint: true },
@@ -51,10 +51,10 @@ function buildServer(actor: Actor) {
 
   server.registerTool(
     "add_task",
-    { description: "Create a task.", inputSchema: { title: z.string().min(1), start_week: z.string().optional().describe("Default this week. " + weekDoc) } },
+    { description: "Create a task. Without a week it is unplanned.", inputSchema: { title: z.string().min(1), start_week: z.string().optional().describe("Omit to leave it unplanned. " + weekDoc) } },
     async ({ title, start_week }) =>
       run(async () => {
-        const wk = ops.parseWeek(start_week ?? "this week");
+        const wk = start_week ? ops.parseWeekOrNone(start_week) : null;
         return (await mutate((t) => ops.addTask(t, title, wk))).message;
       })
   );
@@ -62,12 +62,12 @@ function buildServer(actor: Actor) {
   server.registerTool(
     "add_subtask",
     {
-      description: "Add a subtask to a task.",
-      inputSchema: { task: ref, title: z.string().min(1), start_week: z.string().optional().describe("Default this week. " + weekDoc) },
+      description: "Add a subtask to a task. Without a week it is unplanned (not on the timeline).",
+      inputSchema: { task: ref, title: z.string().min(1), start_week: z.string().optional().describe("Omit to leave it unplanned. " + weekDoc) },
     },
     async ({ task, title, start_week }) =>
       run(async () => {
-        const wk = ops.parseWeek(start_week ?? "this week");
+        const wk = start_week ? ops.parseWeekOrNone(start_week) : null;
         return (await mutate((t) => ops.addSubtask(t, task, title, wk))).message;
       })
   );
@@ -88,12 +88,12 @@ function buildServer(actor: Actor) {
   server.registerTool(
     "move_to_week",
     {
-      description: "Reschedule an item to another week. Its start week is kept, so it shows as moved. Not allowed for done items.",
-      inputSchema: { ref, parent, week: z.string().describe(weekDoc) },
+      description: "Reschedule an item to another week (it shows as moved), or pass \"none\" to make it unplanned. Not allowed for done items.",
+      inputSchema: { ref, parent, week: z.string().describe(weekDoc + ' Or "none" to remove it from the timeline.') },
     },
     async ({ ref, parent, week }) =>
       run(async () => {
-        const wk = ops.parseWeek(week);
+        const wk = ops.parseWeekOrNone(week);
         return (await mutate((t) => ops.moveToWeek(t, ref, wk, parent))).message;
       })
   );

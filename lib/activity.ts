@@ -65,23 +65,23 @@ export function diffTasks(before: Task[], after: Task[]): DraftEvent[] {
     if (!o.doneWeek && n.doneWeek) ev("completed", n, parent, `completed ${q(n.title)} in ${shortLabel(n.doneWeek)}`, { to: n.doneWeek });
     else if (o.doneWeek && !n.doneWeek) ev("reopened", n, parent, `reopened ${q(n.title)}`, { from: o.doneWeek });
     if (o.plannedWeek !== n.plannedWeek)
-      ev("moved", n, parent, `moved ${q(n.title)} from ${shortLabel(o.plannedWeek)} to ${shortLabel(n.plannedWeek)}`, {
-        from: o.plannedWeek,
-        to: n.plannedWeek,
+      ev("moved", n, parent, n.plannedWeek ? (o.plannedWeek ? `moved ${q(n.title)} from ${shortLabel(o.plannedWeek)} to ${shortLabel(n.plannedWeek)}` : `planned ${q(n.title)} for ${shortLabel(n.plannedWeek)}`) : `removed ${q(n.title)} from the timeline`, {
+        from: o.plannedWeek ?? undefined,
+        to: n.plannedWeek ?? undefined,
       });
   };
 
   for (const t of after) {
     const o = oldTasks.get(t.id);
     if (!o) {
-      ev("added", t, null, `added task ${q(t.title)} (starts ${shortLabel(t.startWeek)})${t.subtasks.length ? ` with ${t.subtasks.length} subtasks` : ""}`, { to: t.startWeek });
+      ev("added", t, null, `added task ${q(t.title)}${t.startWeek ? ` (starts ${shortLabel(t.startWeek)})` : ""}${t.subtasks.length ? ` with ${t.subtasks.length} subtasks` : ""}`, { to: t.startWeek ?? undefined });
       continue;
     }
     compare(o, t, null);
     const oSubIds = new Set(o.subtasks.map((s) => s.id));
     for (const s of t.subtasks) {
       const os = oldSubs.get(s.id);
-      if (!os || !oSubIds.has(s.id)) ev("added", s, t, `added subtask ${q(s.title)} to ${q(t.title)} (starts ${shortLabel(s.startWeek)})`, { to: s.startWeek });
+      if (!os || !oSubIds.has(s.id)) ev("added", s, t, `added subtask ${q(s.title)} to ${q(t.title)}${s.startWeek ? ` (starts ${shortLabel(s.startWeek)})` : ""}`, { to: s.startWeek ?? undefined });
       else compare(os, s, t);
     }
     const nSubIds = new Set(t.subtasks.map((s) => s.id));

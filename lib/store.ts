@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Item, Subtask, Task, locWeek } from "./types";
-import { WeekKey, weekOfDate } from "./weeks";
+import { WeekKey, shiftWeek, weekOfDate } from "./weeks";
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
@@ -130,12 +130,12 @@ export function useTasks() {
 
   const actions = useMemo(
     () => ({
-      addTask: (title: string, week: WeekKey) =>
+      addTask: (title: string, week: WeekKey | null) =>
         mutate((p) => [
           ...p,
           { id: uid(), title, startWeek: week, plannedWeek: week, doneWeek: null, subtasks: [], open: true },
         ]),
-      addSub: (taskId: string, title: string, week: WeekKey) =>
+      addSub: (taskId: string, title: string, week: WeekKey | null) =>
         patchTask(taskId, (t) => ({
           ...t,
           open: true,
@@ -154,8 +154,9 @@ export function useTasks() {
             ? p.map((t) => (t.id === taskId ? { ...t, subtasks: t.subtasks.filter((s) => s.id !== subId) } : t))
             : p.filter((t) => t.id !== taskId)
         ),
-      moveWeek: (taskId: string, subId: string | undefined, week: WeekKey) =>
-        patchItem(taskId, subId, (i) => ({ ...i, plannedWeek: week })),
+      /** Plan an item for a week, or pass null to make it unplanned. */
+      moveWeek: (taskId: string, subId: string | undefined, week: WeekKey | null) =>
+        patchItem(taskId, subId, (i) => ({ ...i, plannedWeek: week, startWeek: i.startWeek ?? week })),
       toggleOpen: (taskId: string) => patchTask(taskId, (t) => ({ ...t, open: !t.open })),
       reorderTasks: (from: number, to: number) => mutate((p) => reorder(p, from, to)),
       reorderSubs: (taskId: string, from: number, to: number) =>
@@ -167,7 +168,7 @@ export function useTasks() {
           const next = p.map((t) =>
             t.id !== taskId
               ? t
-              : { ...t, subtasks: t.subtasks.map((s) => (s.id === subId ? { ...s, plannedWeek: week } : s)) }
+              : { ...t, subtasks: t.subtasks.map((s) => (s.id === subId ? { ...s, plannedWeek: week, startWeek: s.startWeek ?? week } : s)) }
           );
           const all: Subtask[] = next.flatMap((t) => t.subtasks);
           const moving = all.find((s) => s.id === subId);
@@ -182,6 +183,25 @@ export function useTasks() {
           return next.map((t) => ({
             ...t,
             subtasks: t.subtasks.map((s) => (order.has(s.id) ? { ...s, tlOrder: order.get(s.id)! } : s)),
+          }));
+        }),
+      /** Move every unfinished item of a week to the start of the next week, keeping their order. */
+      rollOver: (from: WeekKey) =>
+        mutate((p) => {
+          const to = shiftWeek(from, 1);
+          const all: Subtask[] = p.flatMap((t) => t.subtasks);
+          const moving = all.filter((s) => !s.doneWeek && s.plannedWeek === from).sort((a, b) => a.tlOrder - b.tlOrder);
+          if (!moving.length) return p;
+          const ids = new Set(moving.map((s) => s.id));
+          const existing = all.filter((s) => locWeek(s) === to).sort((a, b) => a.tlOrder - b.tlOrder);
+          const order = new Map([...moving, ...existing].map((s, i) => [s.id, i]));
+          return p.map((t) => ({
+            ...t,
+            subtasks: t.subtasks.map((s) => {
+              const o = order.get(s.id);
+              if (o === undefined) return s;
+              return ids.has(s.id) ? { ...s, plannedWeek: to, startWeek: s.startWeek ?? to, tlOrder: o } : { ...s, tlOrder: o };
+            }),
           }));
         }),
       /** Swap a subtask with its neighbour inside its timeline week. */

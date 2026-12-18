@@ -30,7 +30,8 @@ Every change is recorded in the `activity` collection with who made it and what 
 
 ## How it works
 - Weeks are day-based: W1 = 1–7, W2 = 8–14, W3 = 15–21, W4 = 22–end of month.
-- Every task/subtask has a start week (chosen when created). Its timeline chip shows:
+- Tasks and subtasks start **unplanned** unless you pick a week. Unplanned subtasks stay off the TimeLine until you schedule them: use **+ Add task** at the bottom of any week, or set a week in the Tasks tab. **Remove from timeline** in a row's menu makes it unplanned again, and **Move N unfinished to next week** carries a past week's open items forward.
+- Once planned, its timeline chip shows:
   `Planned Dec W2` → `Dec W2 → Moved to Dec W4` → `Dec W2 → ✓ Done Dec W3` (done week = the week you ticked it).
 - Move in the TimeLine tab by dragging a subtask (⠿) onto another week or onto another subtask to insert before it (or use its week dropdown).
 - Reorder in the Tasks tab with ↑/↓ or by dragging the ⠿ handle. Double-click a title to rename.
@@ -44,6 +45,6 @@ Endpoint: `https://<your-app>/api/mcp` (Streamable HTTP, stateless). Every reque
 1. Generate a token: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Set it as `MCP_TOKEN` in `.env` and in your hosting environment (min. 16 chars).
    To attribute changes to individual people, set `MCP_USERS` instead (or as well): `MCP_USERS="Alice:<token>,Bob:<token>"`. Each person uses their own token, and the activity log shows e.g. "Alice (MCP)". The shared `MCP_TOKEN` shows as plain "MCP".
 2. Deploy, then register the URL above as a remote MCP server / custom connector in your MCP client and add the request header `Authorization: Bearer <your token>`.
-3. Tools: `list_tasks`, `add_task`, `add_subtask`, `set_done`, `move_to_week`, `rename`, `reorder`. Deleting is intentionally not exposed over MCP. Refer to items by id or by unique title. Weeks: `Dec W3`, `2026-12-3`, `this week`, `next week`, `+2 weeks`.
+3. Tools: `list_tasks`, `add_task`, `add_subtask`, `set_done`, `move_to_week`, `rename`, `reorder`. Deleting is intentionally not exposed over MCP. Refer to items by id or by unique title. Weeks: `Dec W3`, `2026-12-3`, `this week`, `next week`, `+2 weeks`. Leave the week out of `add_task`/`add_subtask` to create unplanned items, and pass `none` to `move_to_week` to unplan one.
 
 "This week" uses `APP_TZ` (default `Asia/Kolkata`). Changes made through MCP show up in the UI when you return to the tab or refresh.
