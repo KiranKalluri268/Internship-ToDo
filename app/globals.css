@@ -195,3 +195,5 @@ input[type=checkbox] { accent-color: var(--green); width: 17px; height: 17px; }
 @media (prefers-reduced-motion: reduce) { .collapse, .skel-list i { transition: none; animation: none; } }
 
 .row:has(> .row-main.clickable) { cursor: pointer; }
+
+.collapse.open.settled .collapse-inner { overflow: visible; }
