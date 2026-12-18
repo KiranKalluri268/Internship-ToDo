@@ -11,6 +11,8 @@ export interface Item {
   doneWeek: WeekKey | null;
   /** Free-text details. */
   notes?: string;
+  /** Short labels. */
+  tags?: string[];
 }
 
 export interface Subtask extends Item {

@@ -94,6 +94,7 @@ export default function TasksView({ tasks, actions, now, tick }: { tasks: Task[]
                       onToggle={() => actions.toggle(t.id)}
                       onRename={(title) => actions.rename(t.id, undefined, title)}
                       onMove={(w) => actions.moveWeek(t.id, undefined, w)}
+                      onTags={(tg) => actions.setTags(t.id, undefined, tg)}
                       onDelete={() => confirm(`Delete "${t.title}" and its subtasks?`) && actions.remove(t.id)}
                       onUp={() => actions.reorderTasks(ti, ti - 1)}
                       onDown={() => actions.reorderTasks(ti, ti + 1)}
@@ -119,6 +120,7 @@ export default function TasksView({ tasks, actions, now, tick }: { tasks: Task[]
                                     onToggle={() => actions.toggle(t.id, s.id)}
                                     onRename={(title) => actions.rename(t.id, s.id, title)}
                                     onMove={(w) => actions.moveWeek(t.id, s.id, w)}
+                                    onTags={(tg) => actions.setTags(t.id, s.id, tg)}
                                     onDelete={() => actions.remove(t.id, s.id)}
                                     onUp={() => actions.reorderSubs(t.id, si, si - 1)}
                                     onDown={() => actions.reorderSubs(t.id, si, si + 1)}

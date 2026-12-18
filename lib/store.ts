@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Item, Subtask, Task, locWeek } from "./types";
+import { cleanTags } from "./tags";
 import { WeekKey, shiftWeek, weekOfDate } from "./weeks";
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -159,6 +160,11 @@ export function useTasks() {
         patchItem(taskId, subId, (i) => ({ ...i, plannedWeek: week, startWeek: i.startWeek ?? week })),
       setNotes: (taskId: string, subId: string | undefined, notes: string) =>
         patchItem(taskId, subId, (i) => ({ ...i, notes: notes || undefined })),
+      setTags: (taskId: string, subId: string | undefined, tags: string[]) =>
+        patchItem(taskId, subId, (i) => {
+          const t = cleanTags(tags);
+          return { ...i, tags: t.length ? t : undefined };
+        }),
       toggleOpen: (taskId: string) => patchTask(taskId, (t) => ({ ...t, open: !t.open })),
       reorderTasks: (from: number, to: number) => mutate((p) => reorder(p, from, to)),
       reorderSubs: (taskId: string, from: number, to: number) =>

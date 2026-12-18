@@ -77,6 +77,7 @@ function TlItem({ entry, now, actions, last, tick, first, lastInWeek, open: show
         onToggle={() => actions.toggle(task.id, sub.id)}
         onRename={(t) => actions.rename(task.id, sub.id, t)}
         onMove={(wk) => (wk ? actions.moveInTimeline(task.id, sub.id, wk, null) : actions.moveWeek(task.id, sub.id, null))}
+        onTags={(tg) => actions.setTags(task.id, sub.id, tg)}
         onUnplan={() => actions.moveWeek(task.id, sub.id, null)}
         onDelete={() => actions.remove(task.id, sub.id)}
         onUp={() => actions.nudgeInTimeline(sub.id, -1)}

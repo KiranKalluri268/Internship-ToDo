@@ -1,5 +1,6 @@
 // Pure task operations used by the MCP server. All functions return a new tasks array.
 import { Task, Subtask, Item, locWeek } from "./types";
+import { cleanTags } from "./tags";
 import { WeekKey, mk, parse, shortLabel, shiftWeek } from "./weeks";
 
 export { shiftWeek };
@@ -130,6 +131,15 @@ export function setNotes(tasks: Task[], ref: string, notes: string, parentRef?: 
   return { tasks: patch(tasks, f, (i) => ({ ...i, notes: v || undefined })), message: v ? `Updated notes on ${name(f)}.` : `Cleared notes on ${name(f)}.` };
 }
 
+export function setTags(tasks: Task[], ref: string, tags: string[], parentRef?: string) {
+  const f = find(tasks, ref, parentRef);
+  const t = cleanTags(tags);
+  return {
+    tasks: patch(tasks, f, (i) => ({ ...i, tags: t.length ? t : undefined })),
+    message: t.length ? `Tags on ${name(f)}: ${t.join(", ")}.` : `Cleared tags on ${name(f)}.`,
+  };
+}
+
 export function rename(tasks: Task[], ref: string, title: string, parentRef?: string) {
   const f = find(tasks, ref, parentRef);
   return { tasks: patch(tasks, f, (i) => ({ ...i, title: title.trim() })), message: `Renamed ${name(f)} to "${title.trim()}".` };
@@ -178,6 +188,7 @@ const view = (i: Item, now: WeekKey) => ({
   planned: weekLabel(i.plannedWeek),
   done: i.doneWeek ? weekLabel(i.doneWeek) : null,
   ...(i.notes ? { notes: i.notes } : {}),
+  ...(i.tags?.length ? { tags: i.tags } : {}),
 });
 
 export function listView(tasks: Task[], now: WeekKey, opts: { status?: string; week?: WeekKey }) {

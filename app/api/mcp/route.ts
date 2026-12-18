@@ -114,6 +114,15 @@ function buildServer(actor: Actor) {
   );
 
   server.registerTool(
+    "set_tags",
+    {
+      description: "Replace the tags of a task or subtask (max 8, 24 chars each; empty list clears). Common tags: Urgent, Important, Blocked, Waiting, Review, Idea.",
+      inputSchema: { ref, parent, tags: z.array(z.string().max(60)).max(20) },
+    },
+    async ({ ref, parent, tags }) => run(async () => (await mutate((t) => ops.setTags(t, ref, tags, parent))).message)
+  );
+
+  server.registerTool(
     "reorder",
     {
       description: "Move a task (among tasks) or subtask (within its task) to a 1-based position.",

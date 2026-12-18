@@ -220,3 +220,17 @@ button.notes:hover { border-color: var(--accent); }
 .notes small { color: var(--muted); font-size: 11px; }
 .task-notes { padding: 0 6px 0 40px; }
 .note-dot { color: var(--muted); font-size: 13px; line-height: 1; }
+
+/* Tags */
+.tag { display: inline-flex; align-items: center; font-size: 11.5px; font-weight: 600; line-height: 1; padding: 3px 8px; border-radius: 999px; white-space: nowrap; border: 1px solid transparent; }
+.t-red { background: #ffe9e6; color: #c2381f; } .t-amber { background: #fff2d6; color: #a96500; }
+.t-purple { background: #f0e8ff; color: #6b3fc4; } .t-blue { background: #e4efff; color: #1d5fd1; }
+.t-green { background: #def7e8; color: #17803f; } .t-teal { background: #dcf6f6; color: #0b7a7a; }
+.t-plain { background: #eef2f7; color: #41546b; }
+.tag-panel { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 10px 8px; }
+.tag-presets { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.menu-pop button.tag { padding: 4px 9px; border: 1px solid transparent; opacity: .75; }
+.menu-pop button.tag.on { opacity: 1; border-color: currentColor; }
+.menu-pop button.tag:hover:not(:disabled) { background: inherit; filter: brightness(.96); opacity: 1; }
+.tag-panel input { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; }
+.tag-panel input:focus { outline: none; border-color: var(--accent); }

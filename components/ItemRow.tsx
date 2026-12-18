@@ -3,6 +3,7 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { Item } from "@/lib/types";
 import { WeekKey } from "@/lib/weeks";
+import { MAX_TAGS, MAX_TAG_LEN, PRESET_TAGS, cleanTags, tagClass } from "@/lib/tags";
 import Span from "./Span";
 import WeekSelect from "./WeekSelect";
 
@@ -14,6 +15,7 @@ interface Props {
   onMove: (w: WeekKey | null) => void;
   /** Timeline only: take the item off the timeline (back to unplanned). */
   onUnplan?: () => void;
+  onTags: (tags: string[]) => void;
   onDelete: () => void;
   onOpen?: () => void;
   expanded?: boolean;
@@ -33,6 +35,11 @@ export default function ItemRow(p: Props) {
   const [draft, setDraft] = useState(p.item.title);
   const done = !!p.item.doneWeek;
   const [menuOpen, setMenuOpen] = useState(false);
+  const [tagsOpen, setTagsOpen] = useState(false);
+  const [tagDraft, setTagDraft] = useState("");
+  const tags = p.item.tags ?? [];
+  const hasTag = (t: string) => tags.some((x) => x.toLowerCase() === t.toLowerCase());
+  const toggleTag = (t: string) => p.onTags(hasTag(t) ? tags.filter((x) => x.toLowerCase() !== t.toLowerCase()) : cleanTags([...tags, t]));
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -114,6 +121,11 @@ export default function ItemRow(p: Props) {
           </span>
         )}
         {p.item.notes && <span className="note-dot" title="Has notes" aria-label="Has notes">≡</span>}
+        {tags.map((t) => (
+          <span key={t} className={"tag " + tagClass(t)}>
+            {t}
+          </span>
+        ))}
         {p.tag}
         <Span item={p.item} now={p.now} always={p.showWeek} />
       </div>
@@ -121,7 +133,10 @@ export default function ItemRow(p: Props) {
         <div className="menu" ref={menuRef}>
           <button
             className="ic"
-            onClick={() => setMenuOpen((o) => !o)}
+            onClick={() => {
+              setTagsOpen(false);
+              setMenuOpen((o) => !o);
+            }}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
             title="More actions"
@@ -139,6 +154,48 @@ export default function ItemRow(p: Props) {
                 <button role="menuitem" disabled={!p.canDown} onClick={() => run(p.onDown!)}>
                   ↓ Move down
                 </button>
+              )}
+              <button role="menuitem" aria-expanded={tagsOpen} onClick={() => setTagsOpen((o) => !o)}>
+                # Tags{tags.length ? ` (${tags.length})` : ""}
+              </button>
+              {tagsOpen && (
+                <div className="tag-panel">
+                  <div className="tag-presets">
+                    {PRESET_TAGS.map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        className={"tag " + tagClass(t) + (hasTag(t) ? " on" : "")}
+                        aria-pressed={hasTag(t)}
+                        onClick={() => toggleTag(t)}
+                      >
+                        {hasTag(t) ? "✓ " : ""}
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                  {tags
+                    .filter((t) => !PRESET_TAGS.some((x) => x.toLowerCase() === t.toLowerCase()))
+                    .map((t) => (
+                      <button key={t} type="button" className="tag t-plain on" onClick={() => toggleTag(t)} title="Remove tag">
+                        ✓ {t} ×
+                      </button>
+                    ))}
+                  <input
+                    value={tagDraft}
+                    maxLength={MAX_TAG_LEN}
+                    placeholder="custom"
+                    disabled={tags.length >= MAX_TAGS}
+                    onChange={(e) => setTagDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && tagDraft.trim()) {
+                        e.preventDefault();
+                        p.onTags(cleanTags([...tags, tagDraft]));
+                        setTagDraft("");
+                      }
+                    }}
+                  />
+                </div>
               )}
               <label className="menu-field">
                 <span>Week</span>
