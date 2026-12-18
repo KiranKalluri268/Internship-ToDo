@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, useMemo, useState } from "react";
+import { ReactNode, useEffect, useMemo, useState } from "react";
 import {
   CollisionDetection,
   DndContext,
@@ -137,6 +137,21 @@ export default function TimelineView({
 }) {
   const [overId, setOverId] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    try {
+      setCollapsed(new Set(JSON.parse(localStorage.getItem("collapsedWeeks") ?? "[]")));
+    } catch {}
+  }, []);
+  const toggleWeek = (w: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      next.has(w) ? next.delete(w) : next.add(w);
+      try {
+        localStorage.setItem("collapsedWeeks", JSON.stringify([...next]));
+      } catch {}
+      return next;
+    });
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor)
@@ -224,6 +239,7 @@ export default function TimelineView({
             {weeksOfMonth(m).map((w) => {
               const list = inWeek(w);
               const gl = ghosts(w);
+              const shut = collapsed.has(w);
               return (
                 <WeekBox
                   key={w}
@@ -231,9 +247,25 @@ export default function TimelineView({
                   className={`week ${list.length === 0 && gl.length === 0 ? "is-empty" : ""} ${w === now ? "current" : ""} ${overWeek === w && activeId ? "over" : ""}`}
                 >
                   <h3>
-                    Week {w.slice(-1)} <span>({rangeLabel(w)})</span>
-                    {w === now && <em>this week</em>}
+                    <button
+                      type="button"
+                      className="week-toggle"
+                      aria-expanded={!shut}
+                      onClick={() => toggleWeek(w)}
+                      title={shut ? "Expand week" : "Collapse week"}
+                    >
+                      <span className="chev">{shut ? "▸" : "▾"}</span>
+                      Week {w.slice(-1)} <span>({rangeLabel(w)})</span>
+                      {w === now && <em>this week</em>}
+                      {shut && list.length > 0 && (
+                        <span className="week-count">
+                          {list.filter((e) => e.sub.doneWeek).length}/{list.length} done
+                        </span>
+                      )}
+                    </button>
                   </h3>
+                  {!shut && (
+                    <>
                   {list.length === 0 && gl.length === 0 && <div className="drop-empty">Empty</div>}
                   {list.map((entry, i) => (
                     <TlItem first={i === 0} lastInWeek={i === list.length - 1} key={entry.sub.id} entry={entry} now={now} actions={actions} last={last[entry.sub.id]} tick={tick} hot={overId === entry.sub.id && !!activeId && activeId !== entry.sub.id} />
@@ -245,6 +277,8 @@ export default function TimelineView({
                       <span className="ptag">{task.title}</span>
                     </div>
                   ))}
+                    </>
+                  )}
                 </WeekBox>
               );
             })}
