@@ -4,14 +4,13 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { z } from "zod";
 import { mutateTasks, readTasks } from "@/lib/db";
 import * as ops from "@/lib/ops";
-import { MCP_ACTOR } from "@/lib/activity";
+import { MCP_ACTOR, mcpActor, type Actor } from "@/lib/activity";
 import type { Task } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
-const mutate = <R extends { tasks: Task[] }>(fn: (t: Task[]) => R) => mutateTasks(fn, MCP_ACTOR);
 const text = (t: string, isError = false) => ({ content: [{ type: "text" as const, text: t }], isError });
 
 async function run(fn: () => Promise<string>) {
@@ -26,7 +25,8 @@ async function run(fn: () => Promise<string>) {
 
 const weekDoc = 'Week like "Dec W3", "2026-12-3", "this week", "next week" or "+2 weeks". Weeks: W1=days 1-7, W2=8-14, W3=15-21, W4=22-end.';
 
-function buildServer() {
+function buildServer(actor: Actor) {
+  const mutate = <R extends { tasks: Task[] }>(fn: (t: Task[]) => R) => mutateTasks(fn, actor);
   const server = new McpServer({ name: "timeline-tasks", version: "1.0.0" });
   const ref = z.string().describe("Task/subtask id (from list_tasks) or its title (must match uniquely).");
   const parent = z.string().optional().describe("Parent task id/title, to disambiguate a subtask whose title appears in several tasks.");
@@ -126,20 +126,38 @@ function buildServer() {
   return server;
 }
 
-function authorized(req: Request): boolean {
-  const token = process.env.MCP_TOKEN;
-  if (!token || token.length < 16) return false;
-  const got = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-  const a = Buffer.from(got);
-  const b = Buffer.from(token);
+const same = (x: string, y: string) => {
+  const a = Buffer.from(x);
+  const b = Buffer.from(y);
   return a.length === b.length && timingSafeEqual(a, b);
+};
+
+/**
+ * Resolves who is calling from the bearer token.
+ * MCP_USERS="Alice:token1,Bob:token2" gives each person their own token and name.
+ * MCP_TOKEN (shared) is still accepted and shows up as plain "MCP".
+ */
+function identify(req: Request): Actor | null {
+  const got = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  if (!got) return null;
+  for (const entry of (process.env.MCP_USERS ?? "").split(",")) {
+    const i = entry.indexOf(":");
+    if (i < 1) continue;
+    const token = entry.slice(i + 1).trim();
+    if (token.length >= 16 && same(got, token)) return mcpActor(entry.slice(0, i).trim());
+  }
+  const shared = process.env.MCP_TOKEN;
+  if (shared && shared.length >= 16 && same(got, shared)) return MCP_ACTOR;
+  return null;
 }
 
 async function handle(req: Request): Promise<Response> {
-  if (!process.env.MCP_TOKEN || process.env.MCP_TOKEN.length < 16)
-    return Response.json({ error: "MCP_TOKEN is not set (min 16 chars). Add it to your environment." }, { status: 503 });
-  if (!authorized(req)) return Response.json({ error: "Unauthorized" }, { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
-  const server = buildServer();
+  const configured = (process.env.MCP_TOKEN?.length ?? 0) >= 16 || !!process.env.MCP_USERS;
+  if (!configured)
+    return Response.json({ error: "Set MCP_TOKEN or MCP_USERS (tokens min 16 chars) in your environment." }, { status: 503 });
+  const actor = identify(req);
+  if (!actor) return Response.json({ error: "Unauthorized" }, { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
+  const server = buildServer(actor);
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);
   return transport.handleRequest(req);

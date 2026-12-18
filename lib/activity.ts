@@ -27,7 +27,8 @@ export interface ActivityEvent {
 export type DraftEvent = Omit<ActivityEvent, "at" | "actor" | "id">;
 
 /** Display name for edits made through the MCP connector. */
-export const MCP_ACTOR: Actor = { name: "Claude (via MCP)", email: "mcp", kind: "mcp" };
+export const MCP_ACTOR: Actor = { name: "MCP", email: "mcp", kind: "mcp" };
+export const mcpActor = (name: string): Actor => ({ name: `${name} (MCP)`, email: "mcp", kind: "mcp" });
 
 const q = (s: string) => `"${s}"`;
 

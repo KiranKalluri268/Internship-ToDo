@@ -42,6 +42,7 @@ Every change is recorded in the `activity` collection with who made it and what 
 Endpoint: `https://<your-app>/api/mcp` (Streamable HTTP, stateless). Every request needs the header `Authorization: Bearer <MCP_TOKEN>`.
 
 1. Generate a token: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Set it as `MCP_TOKEN` in `.env` and in your hosting environment (min. 16 chars).
+   To attribute changes to individual people, set `MCP_USERS` instead (or as well): `MCP_USERS="Alice:<token>,Bob:<token>"`. Each person uses their own token, and the activity log shows e.g. "Alice (MCP)". The shared `MCP_TOKEN` shows as plain "MCP".
 2. Deploy, then register the URL above as a remote MCP server / custom connector in your MCP client and add the request header `Authorization: Bearer <your token>`.
 3. Tools: `list_tasks`, `add_task`, `add_subtask`, `set_done`, `move_to_week`, `rename`, `reorder`, `delete`. Refer to items by id or by unique title. Weeks: `Dec W3`, `2026-12-3`, `this week`, `next week`, `+2 weeks`.
 
