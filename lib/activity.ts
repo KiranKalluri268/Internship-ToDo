@@ -7,7 +7,7 @@ export interface Actor {
   kind: "user" | "mcp";
 }
 
-export type Action = "added" | "removed" | "renamed" | "completed" | "reopened" | "moved" | "reordered" | "bulk";
+export type Action = "added" | "removed" | "renamed" | "completed" | "reopened" | "moved" | "reordered" | "noted" | "bulk";
 
 export interface ActivityEvent {
   id?: string;
@@ -62,6 +62,8 @@ export function diffTasks(before: Task[], after: Task[]): DraftEvent[] {
   const compare = (o: Task["subtasks"][number] | Task, n: typeof o, parent: Task | null) => {
     const kind = parent ? "subtask" : "task";
     if (o.title !== n.title) ev("renamed", n, parent, `renamed ${kind} ${q(o.title)} to ${q(n.title)}`, { from: o.title, to: n.title });
+    if ((o.notes ?? "") !== (n.notes ?? ""))
+      ev("noted", n, parent, n.notes ? (o.notes ? `edited notes on ${q(n.title)}` : `added notes to ${q(n.title)}`) : `cleared notes on ${q(n.title)}`);
     if (!o.doneWeek && n.doneWeek) ev("completed", n, parent, `completed ${q(n.title)} in ${shortLabel(n.doneWeek)}`, { to: n.doneWeek });
     else if (o.doneWeek && !n.doneWeek) ev("reopened", n, parent, `reopened ${q(n.title)}`, { from: o.doneWeek });
     if (o.plannedWeek !== n.plannedWeek)

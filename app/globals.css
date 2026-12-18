@@ -210,3 +210,13 @@ input[type=checkbox] { accent-color: var(--green); width: 17px; height: 17px; }
 .picker-item { display: flex; gap: 8px; width: 100%; text-align: left; border: 0; background: transparent; padding: 6px 8px; border-radius: 8px; color: var(--fg); }
 .picker-item span { color: var(--accent); font-weight: 700; }
 .picker-item:hover { background: #eaf2ff; }
+
+/* Notes */
+.notes { display: block; width: 100%; text-align: left; white-space: pre-wrap; word-break: break-word; font: inherit; font-size: 13px; line-height: 1.45; color: var(--fg); background: #f8fbff; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin: 2px 0 8px; }
+button.notes:hover { border-color: var(--accent); }
+.notes.empty { background: transparent; border-style: dashed; color: var(--muted); width: auto; padding: 3px 10px; font-size: 12.5px; }
+.notes.editing { padding: 0; border: 0; background: transparent; }
+.notes textarea { width: 100%; resize: none; font: inherit; font-size: 13px; line-height: 1.45; padding: 6px 10px; border: 1px solid var(--accent); border-radius: 8px; outline: none; box-sizing: border-box; overflow: hidden; }
+.notes small { color: var(--muted); font-size: 11px; }
+.task-notes { padding: 0 6px 0 40px; }
+.note-dot { color: var(--muted); font-size: 13px; line-height: 1; }

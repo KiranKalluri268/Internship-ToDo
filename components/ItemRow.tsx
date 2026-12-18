@@ -113,6 +113,7 @@ export default function ItemRow(p: Props) {
             {p.item.title}
           </span>
         )}
+        {p.item.notes && <span className="note-dot" title="Has notes" aria-label="Has notes">≡</span>}
         {p.tag}
         <Span item={p.item} now={p.now} always={p.showWeek} />
       </div>

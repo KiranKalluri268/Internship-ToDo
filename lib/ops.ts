@@ -124,6 +124,12 @@ export function moveToWeek(tasks: Task[], ref: string, week: WeekKey | null, par
   };
 }
 
+export function setNotes(tasks: Task[], ref: string, notes: string, parentRef?: string) {
+  const f = find(tasks, ref, parentRef);
+  const v = notes.trim().slice(0, 5000);
+  return { tasks: patch(tasks, f, (i) => ({ ...i, notes: v || undefined })), message: v ? `Updated notes on ${name(f)}.` : `Cleared notes on ${name(f)}.` };
+}
+
 export function rename(tasks: Task[], ref: string, title: string, parentRef?: string) {
   const f = find(tasks, ref, parentRef);
   return { tasks: patch(tasks, f, (i) => ({ ...i, title: title.trim() })), message: `Renamed ${name(f)} to "${title.trim()}".` };
@@ -171,6 +177,7 @@ const view = (i: Item, now: WeekKey) => ({
   start: i.startWeek ? weekLabel(i.startWeek) : null,
   planned: weekLabel(i.plannedWeek),
   done: i.doneWeek ? weekLabel(i.doneWeek) : null,
+  ...(i.notes ? { notes: i.notes } : {}),
 });
 
 export function listView(tasks: Task[], now: WeekKey, opts: { status?: string; week?: WeekKey }) {

@@ -105,6 +105,15 @@ function buildServer(actor: Actor) {
   );
 
   server.registerTool(
+    "set_notes",
+    {
+      description: "Set the free-text notes/details of a task or subtask (replaces existing notes; empty text clears them).",
+      inputSchema: { ref, parent, notes: z.string().max(5000) },
+    },
+    async ({ ref, parent, notes }) => run(async () => (await mutate((t) => ops.setNotes(t, ref, notes, parent))).message)
+  );
+
+  server.registerTool(
     "reorder",
     {
       description: "Move a task (among tasks) or subtask (within its task) to a 1-based position.",

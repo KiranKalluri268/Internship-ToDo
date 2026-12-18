@@ -20,6 +20,7 @@ import {
 import { Subtask, Task, locWeek } from "@/lib/types";
 import { Actions } from "@/lib/store";
 import { WeekKey, addMonths, monthKey, monthLabel, monthRange, rangeLabel, shortLabel, weeksOfMonth } from "@/lib/weeks";
+import Notes from "./Notes";
 import ItemRow from "./ItemRow";
 import Collapse from "./Collapse";
 import ActivityFeed, { ItemHistory } from "./ActivityFeed";
@@ -88,6 +89,7 @@ function TlItem({ entry, now, actions, last, tick, first, lastInWeek, open: show
       />
       <Collapse open={showHist}>
         <div className="meta">
+          <Notes value={sub.notes} onSave={(v) => actions.setNotes(task.id, sub.id, v)} />
           <ItemHistory itemId={sub.id} tick={tick} />
         </div>
       </Collapse>

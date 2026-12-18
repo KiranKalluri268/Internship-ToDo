@@ -11,6 +11,7 @@ import { useState } from "react";
 import ItemRow from "./ItemRow";
 import Collapse from "./Collapse";
 import { ItemHistory } from "./ActivityFeed";
+import Notes from "./Notes";
 import { SortableBox } from "./Sortable";
 
 function useDndSensors() {
@@ -20,12 +21,13 @@ function useDndSensors() {
   );
 }
 
-function SubItem({ sub, handle, tick, open, onToggleOpen, ...rest }: Omit<React.ComponentProps<typeof ItemRow>, "item" | "lead"> & { sub: Subtask; handle: ReactNode; tick: number; open: boolean; onToggleOpen: () => void }) {
+function SubItem({ sub, handle, tick, open, onToggleOpen, onNotes, ...rest }: Omit<React.ComponentProps<typeof ItemRow>, "item" | "lead"> & { sub: Subtask; handle: ReactNode; tick: number; open: boolean; onToggleOpen: () => void; onNotes: (v: string) => void }) {
   return (
     <>
       <ItemRow {...rest} item={sub} lead={handle} className="sub-row" showWeek onOpen={onToggleOpen} expanded={open} />
       <Collapse open={open}>
         <div className="meta">
+          <Notes value={sub.notes} onSave={onNotes} />
           <ItemHistory itemId={sub.id} tick={tick} />
         </div>
       </Collapse>
@@ -100,6 +102,7 @@ export default function TasksView({ tasks, actions, now, tick }: { tasks: Task[]
                     />
                     <Collapse open={t.open}>
                       <div className="subs">
+                        <div className="task-notes"><Notes value={t.notes} onSave={(v) => actions.setNotes(t.id, undefined, v)} /></div>
                         <DndContext sensors={inner} collisionDetection={closestCenter} onDragEnd={onSubEnd(t)}>
                           <SortableContext items={t.subtasks.map((s) => s.id)} strategy={verticalListSortingStrategy}>
                             {t.subtasks.map((s, si) => (
@@ -112,6 +115,7 @@ export default function TasksView({ tasks, actions, now, tick }: { tasks: Task[]
                                     tick={tick}
                                     open={openSub === s.id}
                                     onToggleOpen={() => setOpenSub((o) => (o === s.id ? null : s.id))}
+                                    onNotes={(v) => actions.setNotes(t.id, s.id, v)}
                                     onToggle={() => actions.toggle(t.id, s.id)}
                                     onRename={(title) => actions.rename(t.id, s.id, title)}
                                     onMove={(w) => actions.moveWeek(t.id, s.id, w)}

@@ -9,6 +9,8 @@ export interface Item {
   plannedWeek: WeekKey | null;
   /** Week it was completed in, or null if not complete. */
   doneWeek: WeekKey | null;
+  /** Free-text details. */
+  notes?: string;
 }
 
 export interface Subtask extends Item {

@@ -157,6 +157,8 @@ export function useTasks() {
       /** Plan an item for a week, or pass null to make it unplanned. */
       moveWeek: (taskId: string, subId: string | undefined, week: WeekKey | null) =>
         patchItem(taskId, subId, (i) => ({ ...i, plannedWeek: week, startWeek: i.startWeek ?? week })),
+      setNotes: (taskId: string, subId: string | undefined, notes: string) =>
+        patchItem(taskId, subId, (i) => ({ ...i, notes: notes || undefined })),
       toggleOpen: (taskId: string) => patchTask(taskId, (t) => ({ ...t, open: !t.open })),
       reorderTasks: (from: number, to: number) => mutate((p) => reorder(p, from, to)),
       reorderSubs: (taskId: string, from: number, to: number) =>
