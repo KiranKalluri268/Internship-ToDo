@@ -146,7 +146,6 @@ h1 { font-size: 20px; letter-spacing: -.01em; }
 h1 { font-weight: 800; }
 .tabs button.on { color: var(--accent); }
 .btn.primary:hover { filter: brightness(1.05); }
-input[type=checkbox] { accent-color: var(--green); width: 17px; height: 17px; }
 .is-done .title { color: var(--muted); }
 .avatar { background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
 .who { color: var(--blue); }
@@ -267,7 +266,6 @@ button.notes:hover { border-color: var(--accent); }
   .ptag { max-width: 60vw; }
 
   /* Bigger tap targets (about 40px). */
-  .row input[type=checkbox] { width: 22px; height: 22px; margin: 9px; flex: none; accent-color: var(--accent); }
   .row .handle { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 40px; font-size: 18px; flex: none; }
   .row .ic, .menu .ic { min-width: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; }
   .row-actions { flex: none; }

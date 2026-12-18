@@ -79,7 +79,6 @@ export default function ItemRow(p: Props) {
       }}
     >
       {p.lead}
-      <input type="checkbox" checked={done} onChange={p.onToggle} aria-label="Mark complete" />
       <div
         className={"row-main" + (p.onOpen ? " clickable" : "")}
         {...(p.onOpen && !editing
@@ -146,6 +145,9 @@ export default function ItemRow(p: Props) {
           {menuOpen && <div className="menu-backdrop" onClick={() => setMenuOpen(false)} />}
           {menuOpen && (
             <div className="menu-pop" role="menu">
+              <button role="menuitem" onClick={() => run(p.onToggle)}>
+                {done ? "✗ Mark as not completed" : "✓ Mark as completed"}
+              </button>
               {p.onUp && (
                 <button role="menuitem" disabled={!p.canUp} onClick={() => run(p.onUp!)}>
                   ↑ Move up
