@@ -93,6 +93,33 @@ function TlItem({ entry, now, actions, hot, last, tick, first, lastInWeek }: { f
   );
 }
 
+function WeekProgress({ entries, now }: { entries: Entry[]; now: WeekKey }) {
+  const wk = entries.filter((e) => locWeek(e.sub) === now);
+  const done = wk.filter((e) => e.sub.doneWeek).length;
+  const pct = wk.length ? Math.round((done / wk.length) * 100) : 0;
+  const all = wk.length > 0 && done === wk.length;
+  const line = !wk.length
+    ? "Nothing planned this week yet."
+    : all
+      ? "Everything done this week. Great work!"
+      : done === 0
+        ? "Fresh week. Pick one task and get the first win."
+        : `${wk.length - done} to go. Keep the momentum.`;
+  return (
+    <div className={"progress" + (all ? " all" : "")}>
+      <div className="progress-top">
+        <strong>
+          This week: {done} of {wk.length} done
+        </strong>
+        <span>{line}</span>
+      </div>
+      <div className="bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+        <i style={{ width: pct + "%" }} />
+      </div>
+    </div>
+  );
+}
+
 export default function TimelineView({
   tasks,
   actions,
@@ -181,6 +208,7 @@ export default function TimelineView({
       }}
       onDragEnd={end}
     >
+      <WeekProgress entries={entries} now={now} />
       <ActivityFeed events={events} />
       {months.map((m) => {
         const inMonth = entries.filter((e) => monthKey(locWeek(e.sub)) === m);
