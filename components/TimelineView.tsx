@@ -47,10 +47,9 @@ function WeekBox({ id, className, children }: { id: string; className: string; c
   );
 }
 
-function TlItem({ entry, now, actions, last, tick, first, lastInWeek }: { first: boolean; lastInWeek: boolean; entry: Entry; now: WeekKey; actions: Actions; last?: ActivityEvent; tick: number }) {
+function TlItem({ entry, now, actions, last, tick, first, lastInWeek, open: showHist, onOpen }: { open: boolean; onOpen: () => void; first: boolean; lastInWeek: boolean; entry: Entry; now: WeekKey; actions: Actions; last?: ActivityEvent; tick: number }) {
   const { task, sub } = entry;
   const done = !!sub.doneWeek;
-  const [showHist, setShowHist] = useState(false);
   const drag = useDraggable({ id: sub.id, disabled: done });
   const drop = useDroppable({ id: sub.id });
   const handle = done ? (
@@ -81,7 +80,7 @@ function TlItem({ entry, now, actions, last, tick, first, lastInWeek }: { first:
         onDown={() => actions.nudgeInTimeline(sub.id, 1)}
         canUp={!first}
         canDown={!lastInWeek}
-        onOpen={() => setShowHist((o) => !o)}
+        onOpen={onOpen}
         expanded={showHist}
         hint={last ? `Last edit: ${actorName(last.actor)} ${last.summary} · ${when(last.at)}` : undefined}
       />
@@ -139,6 +138,7 @@ export default function TimelineView({
   // Exactly where a drop would land: in `week`, before item `before` (null = at the end).
   const [target, setTarget] = useState<{ week: WeekKey; before: string | null } | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [openSub, setOpenSub] = useState<string | null>(null); // only one subtask expanded at a time
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   useEffect(() => {
     try {
@@ -278,7 +278,7 @@ export default function TimelineView({
                   {list.map((entry, i) => (
                     <Fragment key={entry.sub.id}>
                       {activeId && target?.week === w && target.before === entry.sub.id && <div className="drop-line" />}
-                      <TlItem first={i === 0} lastInWeek={i === list.length - 1} entry={entry} now={now} actions={actions} last={last[entry.sub.id]} tick={tick} />
+                      <TlItem open={openSub === entry.sub.id} onOpen={() => setOpenSub((o) => (o === entry.sub.id ? null : entry.sub.id))} first={i === 0} lastInWeek={i === list.length - 1} entry={entry} now={now} actions={actions} last={last[entry.sub.id]} tick={tick} />
                     </Fragment>
                   ))}
                   {activeId && target?.week === w && target.before === null && <div className="drop-line" />}

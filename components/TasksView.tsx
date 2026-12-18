@@ -19,11 +19,10 @@ function useDndSensors() {
   );
 }
 
-function SubItem({ sub, handle, tick, ...rest }: Omit<React.ComponentProps<typeof ItemRow>, "item" | "lead"> & { sub: Subtask; handle: ReactNode; tick: number }) {
-  const [open, setOpen] = useState(false);
+function SubItem({ sub, handle, tick, open, onToggleOpen, ...rest }: Omit<React.ComponentProps<typeof ItemRow>, "item" | "lead"> & { sub: Subtask; handle: ReactNode; tick: number; open: boolean; onToggleOpen: () => void }) {
   return (
     <>
-      <ItemRow {...rest} item={sub} lead={handle} className="sub-row" showWeek onOpen={() => setOpen((o) => !o)} expanded={open} />
+      <ItemRow {...rest} item={sub} lead={handle} className="sub-row" showWeek onOpen={onToggleOpen} expanded={open} />
       {open && (
         <div className="meta">
           <ItemHistory itemId={sub.id} tick={tick} />
@@ -34,6 +33,7 @@ function SubItem({ sub, handle, tick, ...rest }: Omit<React.ComponentProps<typeo
 }
 
 export default function TasksView({ tasks, actions, now, tick }: { tasks: Task[]; actions: Actions; now: WeekKey; tick: number }) {
+  const [openSub, setOpenSub] = useState<string | null>(null); // only one subtask expanded at a time
   const outer = useDndSensors();
   const inner = useDndSensors();
 
@@ -109,6 +109,8 @@ export default function TasksView({ tasks, actions, now, tick }: { tasks: Task[]
                                     handle={h}
                                     now={now}
                                     tick={tick}
+                                    open={openSub === s.id}
+                                    onToggleOpen={() => setOpenSub((o) => (o === s.id ? null : s.id))}
                                     onToggle={() => actions.toggle(t.id, s.id)}
                                     onRename={(title) => actions.rename(t.id, s.id, title)}
                                     onMove={(w) => actions.moveWeek(t.id, s.id, w)}
