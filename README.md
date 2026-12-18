@@ -7,9 +7,9 @@ Next.js (App Router, TypeScript) app: Tasks with subtasks, each completable sepa
 2. Run:
 
 ```bash
-npm install
-npm run dev     # http://localhost:3000
-npm run build && npm start
+pnpm install
+pnpm dev     # http://localhost:3000
+pnpm build && pnpm start
 ```
 
 Deploy: push to GitHub, import into Vercel, and add `MONGODB_URI` under Project → Settings → Environment Variables. In Atlas, allow network access from anywhere (0.0.0.0/0) since Vercel IPs vary.
