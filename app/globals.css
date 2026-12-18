@@ -162,7 +162,7 @@ input[type=checkbox] { accent-color: var(--green); width: 17px; height: 17px; }
 
 /* hover affordance for clickable rows */
 .row:has(> .row-main.clickable) { transition: background .12s, box-shadow .12s; }
-.row:has(> .row-main.clickable):hover { background: #eaf2ff; box-shadow: inset 3px 0 0 var(--accent); }
+.row:has(> .row-main.clickable):hover { background: #eaf2ff; }
 .row:has(> .row-main.clickable):hover .title { color: var(--accent); }
 .row-main.clickable:hover .title { text-decoration: none; }
 .row-main.clickable:active { transform: translateY(1px); }
