@@ -20,7 +20,7 @@ import { Actions } from "@/lib/store";
 import { WeekKey, addMonths, monthKey, monthLabel, monthRange, rangeLabel, shortLabel, weeksOfMonth } from "@/lib/weeks";
 import ItemRow from "./ItemRow";
 import ActivityFeed, { ItemHistory } from "./ActivityFeed";
-import type { ActivityEvent } from "@/lib/activity";
+import { actorName, type ActivityEvent } from "@/lib/activity";
 import { when } from "@/lib/useActivity";
 
 type Entry = { task: Task; sub: Subtask };
@@ -82,7 +82,7 @@ function TlItem({ entry, now, actions, hot, last, tick, first, lastInWeek }: { f
         canDown={!lastInWeek}
         onOpen={() => setShowHist((o) => !o)}
         expanded={showHist}
-        hint={last ? `Last edit: ${last.actor.name} ${last.summary} · ${when(last.at)}` : undefined}
+        hint={last ? `Last edit: ${actorName(last.actor)} ${last.summary} · ${when(last.at)}` : undefined}
       />
       {showHist && (
         <div className="meta">

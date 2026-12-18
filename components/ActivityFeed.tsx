@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { ActivityEvent } from "@/lib/activity";
+import { actorName, type ActivityEvent } from "@/lib/activity";
 import { when } from "@/lib/useActivity";
 
 export function Who({ actor }: { actor: ActivityEvent["actor"] }) {
-  return <b className={"who " + actor.kind}>{actor.name}</b>;
+  return <b className={"who " + actor.kind}>{actorName(actor)}</b>;
 }
 
 export function EventLine({ e }: { e: ActivityEvent }) {

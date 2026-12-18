@@ -28,6 +28,8 @@ export type DraftEvent = Omit<ActivityEvent, "at" | "actor" | "id">;
 
 /** Display name for edits made through the MCP connector. */
 export const MCP_ACTOR: Actor = { name: "MCP", email: "mcp", kind: "mcp" };
+/** Display name; entries logged under the old shared-token label show as plain "MCP". */
+export const actorName = (a: Actor) => (a.kind === "mcp" && /^claude/i.test(a.name) ? "MCP" : a.name);
 export const mcpActor = (name: string): Actor => ({ name: `${name} (MCP)`, email: "mcp", kind: "mcp" });
 
 const q = (s: string) => `"${s}"`;
