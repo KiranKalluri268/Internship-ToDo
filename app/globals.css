@@ -303,7 +303,10 @@ button.notes:hover { border-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .row .menu-pop, .row .menu-backdrop { animation: none; } }
 
 /* Grouped subtasks of the same task in a timeline week */
-.tl-group { margin: 6px 0; border: 1px solid var(--g); border-left-width: 4px; border-radius: 10px; background: var(--gbg); overflow: hidden; }
+.tl-group { margin: 6px 0; border: 1px solid var(--g); border-left-width: 4px; border-radius: 10px; background: var(--gbg); }
+.tl-group-head { border-radius: 6px 6px 0 0; }
+.tl-group.shut .tl-group-head { border-radius: 6px; }
+.tl-group-body { border-radius: 0 0 6px 6px; }
 .tl-group-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer; user-select: none; }
 .tl-group-head:hover { filter: brightness(0.97); }
 .tl-group-head .g-title { color: var(--g); font-size: 14px; }
