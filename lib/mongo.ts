@@ -55,3 +55,22 @@ export async function activityCollection() {
   }
   return col;
 }
+
+export interface CommentDoc {
+  itemId: string;
+  text: string;
+  tag?: string;
+  at: Date;
+  author: ActivityDoc["actor"];
+}
+
+let commentsIndexed = false;
+export async function commentsCollection() {
+  const c = await client();
+  const col = c.db(process.env.MONGODB_DB || undefined).collection<CommentDoc>("comments");
+  if (!commentsIndexed) {
+    commentsIndexed = true;
+    col.createIndex({ itemId: 1, at: -1 }).catch(() => {});
+  }
+  return col;
+}

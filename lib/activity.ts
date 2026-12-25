@@ -7,7 +7,7 @@ export interface Actor {
   kind: "user" | "mcp";
 }
 
-export type Action = "added" | "removed" | "renamed" | "completed" | "reopened" | "moved" | "reordered" | "noted" | "tagged" | "bulk";
+export type Action = "added" | "removed" | "renamed" | "completed" | "reopened" | "moved" | "reordered" | "noted" | "tagged" | "commented" | "bulk";
 
 export interface ActivityEvent {
   id?: string;
