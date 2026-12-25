@@ -2,9 +2,10 @@ import { timingSafeEqual } from "crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
-import { mutateTasks, readTasks } from "@/lib/db";
+import { addComment, commentCounts, listComments, mutateTasks, readTasks } from "@/lib/db";
+import { MAX_COMMENT } from "@/lib/comments";
 import * as ops from "@/lib/ops";
-import { MCP_ACTOR, mcpActor, type Actor } from "@/lib/activity";
+import { MCP_ACTOR, actorName, mcpActor, type Actor } from "@/lib/activity";
 import type { Task } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +35,7 @@ function buildServer(actor: Actor) {
   server.registerTool(
     "list_tasks",
     {
-      description: "List tasks and subtasks with ids, status (unplanned/planned/moved/overdue/done) and start/planned/done weeks.",
+      description: "List tasks and subtasks with ids, status (unplanned/planned/moved/overdue/done), start/planned/done weeks, and the number of comments if any.",
       inputSchema: {
         status: z.enum(["all", "open", "done", "overdue", "moved", "planned", "unplanned"]).optional().describe("Filter. Default all."),
         week: z.string().optional().describe("Only items currently sitting in this week. " + weekDoc),
@@ -44,8 +45,8 @@ function buildServer(actor: Actor) {
     async ({ status, week }) =>
       run(async () => {
         const now = ops.nowWeek();
-        const tasks = await readTasks();
-        return JSON.stringify(ops.listView(tasks, now, { status, week: week ? ops.parseWeek(week, now) : undefined }), null, 1);
+        const [tasks, comments] = await Promise.all([readTasks(), commentCounts()]);
+        return JSON.stringify(ops.listView(tasks, now, { status, week: week ? ops.parseWeek(week, now) : undefined, comments }), null, 1);
       })
   );
 
@@ -120,6 +121,37 @@ function buildServer(actor: Actor) {
       inputSchema: { ref, parent, tags: z.array(z.string().max(60)).max(20) },
     },
     async ({ ref, parent, tags }) => run(async () => (await mutate((t) => ops.setTags(t, ref, tags, parent))).message)
+  );
+
+  server.registerTool(
+    "add_comment",
+    {
+      description: "Add a comment to the thread of a task or subtask, e.g. a progress update or why it is blocked. Existing comments are kept.",
+      inputSchema: { ref, parent, text: z.string().trim().min(1).max(MAX_COMMENT) },
+    },
+    async ({ ref, parent, text }) =>
+      run(async () => {
+        const f = ops.find(await readTasks(), ref, parent);
+        const item = f.sub ?? f.task;
+        if (!(await addComment(item.id, text, actor))) throw new ops.UserError(`"${item.title}" was just deleted.`);
+        return `Commented on "${item.title}".`;
+      })
+  );
+
+  server.registerTool(
+    "list_comments",
+    {
+      description: "Read the comment thread of a task or subtask, oldest first.",
+      inputSchema: { ref, parent },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ ref, parent }) =>
+      run(async () => {
+        const f = ops.find(await readTasks(), ref, parent);
+        const item = f.sub ?? f.task;
+        const comments = (await listComments(item.id)).map((c) => ({ author: actorName(c.author), at: c.at, ...(c.tag ? { tag: c.tag } : {}), text: c.text }));
+        return JSON.stringify({ id: item.id, title: item.title, comments }, null, 1);
+      })
   );
 
   server.registerTool(

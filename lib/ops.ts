@@ -180,7 +180,7 @@ export type Status = "done" | "overdue" | "moved" | "planned" | "unplanned";
 export const statusOf = (i: Item, now: WeekKey): Status =>
   i.doneWeek ? "done" : !i.plannedWeek ? "unplanned" : i.plannedWeek < now ? "overdue" : i.plannedWeek !== i.startWeek ? "moved" : "planned";
 
-const view = (i: Item, now: WeekKey) => ({
+const view = (i: Item, now: WeekKey, comments = 0) => ({
   id: i.id,
   title: i.title,
   status: statusOf(i, now),
@@ -189,9 +189,10 @@ const view = (i: Item, now: WeekKey) => ({
   done: i.doneWeek ? weekLabel(i.doneWeek) : null,
   ...(i.notes ? { notes: i.notes } : {}),
   ...(i.tags?.length ? { tags: i.tags } : {}),
+  ...(comments ? { comments } : {}),
 });
 
-export function listView(tasks: Task[], now: WeekKey, opts: { status?: string; week?: WeekKey }) {
+export function listView(tasks: Task[], now: WeekKey, opts: { status?: string; week?: WeekKey; comments?: Record<string, number> }) {
   const keep = (i: Item) => {
     const st = statusOf(i, now);
     if (opts.status && opts.status !== "all" && (opts.status === "open" ? st === "done" : st !== opts.status)) return false;
@@ -201,8 +202,8 @@ export function listView(tasks: Task[], now: WeekKey, opts: { status?: string; w
   const filtering = (opts.status && opts.status !== "all") || !!opts.week;
   const out = tasks
     .map((t) => {
-      const subs = t.subtasks.filter(keep).map((s) => view(s, now));
-      return { ...view(t, now), subtasks: subs, _own: keep(t) };
+      const subs = t.subtasks.filter(keep).map((s) => view(s, now, opts.comments?.[s.id]));
+      return { ...view(t, now, opts.comments?.[t.id]), subtasks: subs, _own: keep(t) };
     })
     .filter((t) => !filtering || t._own || t.subtasks.length)
     .map(({ _own, ...t }) => t);
