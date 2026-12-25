@@ -1,6 +1,6 @@
 import { ObjectId, type WithId } from "mongodb";
 import { activityCollection, commentsCollection, stateCollection, type CommentDoc } from "./mongo";
-import type { Comment } from "./comments";
+import type { Comment, ThreadInfo } from "./comments";
 import { Task } from "./types";
 import { Actor, ActivityEvent, DraftEvent, diffTasks } from "./activity";
 
@@ -125,11 +125,11 @@ export async function listComments(itemId: string): Promise<Comment[]> {
   return docs.reverse().map(toComment);
 }
 
-/** Number of comments per item: { [itemId]: count } */
-export async function commentCounts(): Promise<Record<string, number>> {
+/** Thread size and newest comment per item. */
+export async function commentCounts(): Promise<Record<string, ThreadInfo>> {
   const col = await commentsCollection();
-  const rows = await col.aggregate<{ _id: string; n: number }>([{ $group: { _id: "$itemId", n: { $sum: 1 } } }]).toArray();
-  return Object.fromEntries(rows.map((r) => [r._id, r.n]));
+  const rows = await col.aggregate<{ _id: string; n: number; last: ObjectId }>([{ $group: { _id: "$itemId", n: { $sum: 1 }, last: { $max: "$_id" } } }]).toArray();
+  return Object.fromEntries(rows.map((r) => [r._id, { n: r.n, last: String(r.last) }]));
 }
 
 /** Append a comment. Returns null if the item doesn't exist. */
@@ -149,7 +149,11 @@ export async function deleteComment(id: string, actor: Actor): Promise<boolean> 
   const col = await commentsCollection();
   const doc = await col.findOneAndDelete({ _id: new ObjectId(id), "author.email": actor.email, "author.kind": actor.kind });
   if (!doc) return false;
-  const item = locate(await readTasks(), doc.itemId);
-  if (item) await logEvents([{ ...item, action: "commented", summary: `deleted a comment on "${item.itemTitle}"` }], actor);
+  try {
+    const item = locate(await readTasks(), doc.itemId);
+    if (item) await logEvents([{ ...item, action: "commented", summary: `deleted a comment on "${item.itemTitle}"` }], actor);
+  } catch (e) {
+    console.error("[activity] failed to log", e); // the comment is already deleted, so don't report a failure
+  }
   return true;
 }

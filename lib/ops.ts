@@ -1,5 +1,6 @@
 // Pure task operations used by the MCP server. All functions return a new tasks array.
-import { Task, Subtask, Item, locWeek } from "./types";
+import type { ThreadInfo } from "./comments";
+import { Task, Subtask, Item, locWeek, withoutSub } from "./types";
 import { cleanTags } from "./tags";
 import { WeekKey, mk, parse, shortLabel, shiftWeek } from "./weeks";
 
@@ -153,7 +154,7 @@ export function remove(tasks: Task[], ref: string, parentRef?: string) {
   const f = find(tasks, ref, parentRef);
   if (f.sub)
     return {
-      tasks: tasks.map((t) => (t.id === f.task.id ? { ...t, subtasks: t.subtasks.filter((s) => s.id !== f.sub!.id) } : t)),
+      tasks: tasks.map((t) => (t.id === f.task.id ? withoutSub(t, f.sub!.id) : t)),
       message: `Deleted subtask ${name(f)}.`,
     };
   const n = f.task.subtasks.length;
@@ -196,7 +197,7 @@ const view = (i: Item, now: WeekKey, comments = 0) => ({
   ...(comments ? { comments } : {}),
 });
 
-export function listView(tasks: Task[], now: WeekKey, opts: { status?: string; week?: WeekKey; comments?: Record<string, number> }) {
+export function listView(tasks: Task[], now: WeekKey, opts: { status?: string; week?: WeekKey; comments?: Record<string, ThreadInfo> }) {
   const keep = (i: Item) => {
     const st = statusOf(i, now);
     if (opts.status && opts.status !== "all" && (opts.status === "open" ? st === "done" : st !== opts.status)) return false;
@@ -206,8 +207,8 @@ export function listView(tasks: Task[], now: WeekKey, opts: { status?: string; w
   const filtering = (opts.status && opts.status !== "all") || !!opts.week;
   const out = tasks
     .map((t) => {
-      const subs = t.subtasks.filter(keep).map((s) => view(s, now, opts.comments?.[s.id]));
-      return { ...view(t, now, opts.comments?.[t.id]), subtasks: subs, _own: keep(t) };
+      const subs = t.subtasks.filter(keep).map((s) => view(s, now, opts.comments?.[s.id]?.n));
+      return { ...view(t, now, opts.comments?.[t.id]?.n), subtasks: subs, _own: keep(t) };
     })
     .filter((t) => !filtering || t._own || t.subtasks.length)
     .map(({ _own, ...t }) => t);

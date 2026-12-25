@@ -43,10 +43,12 @@ export default function ItemRow(p: Props) {
   const [tagDraft, setTagDraft] = useState("");
   const tags = p.item.tags ?? [];
   const { counts, add: addComment } = useComments();
-  const comments = counts?.[p.item.id] ?? 0;
+  const comments = counts?.[p.item.id]?.n ?? 0;
   // After adding Blocked/Waiting, offer to post the reason as a comment.
   const [reasonFor, setReasonFor] = useState<string | null>(null);
-  const [reason, setReason] = useState("");
+  const [reasons, setReasons] = useState<Record<string, string>>({}); // one draft per tag
+  const reason = reasonFor ? reasons[reasonFor] ?? "" : "";
+  const setReason = (tag: string, text: string) => setReasons((r) => ({ ...r, [tag]: text }));
   const [reasonBusy, setReasonBusy] = useState(false);
   const [reasonError, setReasonError] = useState("");
   const hasTag = (t: string) => tags.some((x) => x.toLowerCase() === t.toLowerCase());
@@ -59,10 +61,19 @@ export default function ItemRow(p: Props) {
       setReasonError("");
     }
   };
+  /** Finish with one tag's prompt, going back to another that still has unposted text. */
+  const nextReason = (from: string) => {
+    setReasonError("");
+    setReasonFor((cur) => (cur === from ? Object.keys(reasons).find((k) => k !== from && reasons[k].trim()) ?? null : cur));
+  };
   const toggleTag = (t: string) => {
     if (!hasTag(t)) return addTag(t);
     p.onTags(tags.filter((x) => x.toLowerCase() !== t.toLowerCase()));
-    if (reasonTag(t) === reasonFor) setReasonFor(null);
+    const r = reasonTag(t);
+    if (r) {
+      setReason(r, "");
+      if (r === reasonFor) nextReason(r);
+    }
   };
   const postReason = async () => {
     const text = reason.trim();
@@ -71,8 +82,8 @@ export default function ItemRow(p: Props) {
     setReasonError("");
     try {
       await addComment(p.item.id, text, reasonFor);
-      setReason("");
-      setReasonFor(null);
+      setReason(reasonFor, "");
+      nextReason(reasonFor);
     } catch (e) {
       setReasonError(e instanceof Error ? e.message : "Couldn't post the comment."); // the text stays in the box
     } finally {
@@ -242,7 +253,7 @@ export default function ItemRow(p: Props) {
                           maxLength={MAX_COMMENT}
                           readOnly={reasonBusy}
                           placeholder="Adds a comment"
-                          onChange={(e) => setReason(e.target.value)}
+                          onChange={(e) => setReason(reasonFor, e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === "Enter") {
                               e.preventDefault();

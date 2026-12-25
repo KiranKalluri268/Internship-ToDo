@@ -138,7 +138,7 @@ function TlItem({ entry, now, actions, last, tick, first, lastInWeek, hideTag, o
           if (!showHist) onOpen();
           setFocusId(item.id);
         }}
-        onDelete={() => (sub || confirm(`Delete "${task.title}"?`)) && actions.remove(task.id, sub?.id)}
+        onDelete={() => (sub || confirm(`Delete "${task.title}"${task.subtasks.length ? " and its subtasks" : ""}?`)) && actions.remove(task.id, sub?.id)}
         onUp={() => actions.nudgeInTimeline(item.id, -1)}
         onDown={() => actions.nudgeInTimeline(item.id, 1)}
         canUp={!first}

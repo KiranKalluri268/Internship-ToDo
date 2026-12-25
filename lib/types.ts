@@ -39,10 +39,24 @@ export interface TlEntry {
   order: number;
 }
 
-/** Everything that can sit on the timeline. A task is represented by its subtasks once it has any. */
+/**
+ * Everything that can sit on the timeline. A task is represented by its subtasks once it has any,
+ * except that a completed task keeps its own row while none of them are on the timeline.
+ */
 export const tlEntries = (tasks: Task[]): TlEntry[] =>
-  tasks.flatMap((task): TlEntry[] =>
-    task.subtasks.length
-      ? task.subtasks.map((sub) => ({ task, sub, item: sub, order: sub.tlOrder }))
-      : [{ task, item: task, order: task.tlOrder ?? Number.MAX_SAFE_INTEGER }] // never ordered: last
-  );
+  tasks.flatMap((task): TlEntry[] => {
+    const subs = task.subtasks.map((sub) => ({ task, sub, item: sub, order: sub.tlOrder }));
+    const own = !subs.length || (task.doneWeek && !task.subtasks.some(locWeek));
+    // A task that was never ordered goes last.
+    return own ? [{ task, item: task, order: task.tlOrder ?? Number.MAX_SAFE_INTEGER }, ...subs] : subs;
+  });
+
+/** Remove a subtask. The task returns to the timeline with its last one, so it takes over that one's week and place. */
+export function withoutSub(task: Task, subId: string): Task {
+  const gone = task.subtasks.find((s) => s.id === subId);
+  if (!gone) return task;
+  const subtasks = task.subtasks.filter((s) => s.id !== subId);
+  if (subtasks.length || task.doneWeek) return { ...task, subtasks };
+  const week = locWeek(gone);
+  return { ...task, subtasks, plannedWeek: week, startWeek: task.startWeek ?? week, tlOrder: gone.tlOrder };
+}

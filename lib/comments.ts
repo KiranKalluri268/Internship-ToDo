@@ -16,5 +16,8 @@ export interface Comment {
   author: Actor;
 }
 
+/** Size of a thread, and its newest comment so readers can tell when it changed. */
+export type ThreadInfo = { n: number; last: string };
+
 /** A comment as sent to the browser. */
 export type CommentView = Omit<Comment, "author"> & { author: Pick<Actor, "name" | "kind">; mine: boolean };

@@ -11,18 +11,24 @@ const message = (e: unknown) => (e instanceof Error ? e.message : "Something wen
 
 /** The comment thread of a task or subtask, oldest first, with a box to add to it. */
 export default function Comments({ itemId }: { itemId: string }) {
-  const { counts, add, remove, focusId, setFocusId } = useComments();
-  // Reload only when the number of comments changes; undefined while counts are loading.
-  const count = counts ? counts[itemId] ?? 0 : undefined;
+  const { counts, tick, drafts, add, remove, focusId, setFocusId } = useComments();
+  // Reload only when the thread changes; undefined while counts are loading, "" when there are no comments.
+  const info = counts?.[itemId];
+  const rev = info ? `${info.n}:${info.last}` : counts ? "" : undefined;
   const [list, setList] = useState<CommentView[] | null>(null);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraftState] = useState(drafts.current[itemId] ?? "");
+  const setDraft = (v: string) => {
+    drafts.current[itemId] = v;
+    setDraftState(v);
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
+  const retry = loadFailed ? tick : 0; // after a failure, try again on the next refresh
   const box = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    if (count === 0) {
+    if (rev === "") {
       setList([]);
       setLoadFailed(false);
       return;
@@ -39,7 +45,7 @@ export default function Comments({ itemId }: { itemId: string }) {
     return () => {
       alive = false;
     };
-  }, [itemId, count]);
+  }, [itemId, rev, retry]);
 
   useEffect(() => {
     if (focusId !== itemId) return;

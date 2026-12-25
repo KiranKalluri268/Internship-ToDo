@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Item, Task, TlEntry, locWeek, tlEntries } from "./types";
+import { Item, Task, TlEntry, locWeek, tlEntries, withoutSub } from "./types";
 import { cleanTags } from "./tags";
 import { WeekKey, shiftWeek, weekOfDate } from "./weeks";
 
@@ -165,7 +165,7 @@ export function useTasks() {
       remove: (taskId: string, subId?: string) =>
         mutate((p) =>
           subId
-            ? p.map((t) => (t.id === taskId ? { ...t, subtasks: t.subtasks.filter((s) => s.id !== subId) } : t))
+            ? p.map((t) => (t.id === taskId ? withoutSub(t, subId) : t))
             : p.filter((t) => t.id !== taskId)
         ),
       /** Plan an item for a week, or pass null to make it unplanned. */
