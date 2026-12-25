@@ -9,14 +9,18 @@ export default function AddForm({
   now,
   onAdd,
   compact,
+  defaultWeek = null,
 }: {
   placeholder: string;
   now: WeekKey;
   onAdd: (title: string, week: WeekKey | null) => void;
   compact?: boolean;
+  /** Week preselected until the user picks one. */
+  defaultWeek?: WeekKey | null;
 }) {
   const [title, setTitle] = useState("");
-  const [week, setWeek] = useState<WeekKey | null>(null);
+  const [picked, setPicked] = useState<WeekKey | null | undefined>(undefined);
+  const week = picked === undefined ? defaultWeek : picked;
 
   const submit = () => {
     const t = title.trim();
@@ -34,7 +38,7 @@ export default function AddForm({
       }}
     >
       <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={placeholder} />
-      <WeekSelect value={week} allowNone now={now} onChange={setWeek} title="Week (leave unplanned to schedule later)" />
+      <WeekSelect value={week} allowNone now={now} onChange={setPicked} title="Week (leave unplanned to schedule later)" />
       <button type="submit" className="btn primary">
         Add
       </button>

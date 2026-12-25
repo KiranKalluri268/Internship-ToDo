@@ -150,6 +150,8 @@ export default function TasksView({ tasks, actions, now, tick }: { tasks: Task[]
                         <AddForm
                           compact
                           placeholder="Add subtask…"
+                          // The first subtask replaces the task on the timeline, so start from the task's week.
+                          defaultWeek={!t.subtasks.length && !t.doneWeek ? t.plannedWeek : null}
                           now={now}
                           onAdd={(title, week) => actions.addSub(t.id, title, week)}
                         />

@@ -88,11 +88,15 @@ export function addTask(tasks: Task[], title: string, week: WeekKey | null) {
   return { tasks: [...tasks, t], message: `Added task "${t.title}" (${t.id}) ${week ? ` starting ${weekLabel(week)}` : " (unplanned)"}.` };
 }
 
-export function addSubtask(tasks: Task[], parentRef: string, title: string, week: WeekKey | null) {
+export function addSubtask(tasks: Task[], parentRef: string, title: string, chosen?: WeekKey | null) {
   const p = find(tasks, parentRef);
   if (p.sub) throw new UserError(`"${parentRef}" is a subtask; subtasks can't be nested.`);
+  // The first subtask replaces the task on the timeline, so by default it takes over the task's week and place.
+  const first = !p.task.subtasks.length && !p.task.doneWeek;
+  const week = chosen !== undefined ? chosen : first ? p.task.plannedWeek : null;
+  const order = first && week && week === p.task.plannedWeek ? p.task.tlOrder : undefined;
   const s: Subtask = {
-    id: uid(), title: title.trim(), startWeek: week, plannedWeek: week, doneWeek: null, tlOrder: Date.now(),
+    id: uid(), title: title.trim(), startWeek: week, plannedWeek: week, doneWeek: null, tlOrder: order ?? Date.now(),
   };
   return {
     tasks: tasks.map((t) => (t.id === p.task.id ? { ...t, open: true, subtasks: [...t.subtasks, s] } : t)),

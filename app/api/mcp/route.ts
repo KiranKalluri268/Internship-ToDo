@@ -63,12 +63,12 @@ function buildServer(actor: Actor) {
   server.registerTool(
     "add_subtask",
     {
-      description: "Add a subtask to a task. Without a week it is unplanned (not on the timeline).",
-      inputSchema: { task: ref, title: z.string().min(1), start_week: z.string().optional().describe("Omit to leave it unplanned. " + weekDoc) },
+      description: "Add a subtask to a task. Without a week, the first subtask takes its task's week (it replaces the task on the timeline); later ones are unplanned.",
+      inputSchema: { task: ref, title: z.string().min(1), start_week: z.string().optional().describe(weekDoc + ' Pass "none" to leave it unplanned.') },
     },
     async ({ task, title, start_week }) =>
       run(async () => {
-        const wk = start_week ? ops.parseWeekOrNone(start_week) : null;
+        const wk = start_week ? ops.parseWeekOrNone(start_week) : undefined;
         return (await mutate((t) => ops.addSubtask(t, task, title, wk))).message;
       })
   );
