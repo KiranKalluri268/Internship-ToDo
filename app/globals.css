@@ -338,3 +338,9 @@ button.notes:hover { border-color: var(--accent); }
   .comment-new textarea { font-size: 16px; min-height: 40px; }
   .comment-del { min-height: 36px; padding: 4px 10px; }
 }
+
+/* Reason prompt shown in the tag panel after adding Blocked or Waiting */
+.reason { width: 100%; display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: #f8fbff; }
+.reason label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.menu-pop .reason .btn { align-self: flex-end; text-align: center; padding: 4px 12px; background: var(--accent); color: var(--on-accent); }
+.menu-pop .reason .btn:hover:not(:disabled) { background: var(--accent); filter: brightness(1.05); }
