@@ -17,17 +17,18 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { Subtask, Task, locWeek } from "@/lib/types";
+import { Task, TlEntry as Entry, locWeek, tlEntries } from "@/lib/types";
 import { Actions } from "@/lib/store";
 import { WeekKey, addMonths, monthKey, monthLabel, monthRange, rangeLabel, shortLabel, weeksOfMonth } from "@/lib/weeks";
 import Notes from "./Notes";
+import Comments from "./Comments";
+import { useComments } from "./CommentsContext";
 import ItemRow from "./ItemRow";
 import Collapse from "./Collapse";
 import ActivityFeed, { ItemHistory } from "./ActivityFeed";
 import { actorName, type ActivityEvent } from "@/lib/activity";
 import { when } from "@/lib/useActivity";
 
-type Entry = { task: Task; sub: Subtask };
 const WEEK = "week:";
 const GRP = "grp:";
 
@@ -50,9 +51,9 @@ function taskHue(id: string) {
 }
 
 function TlGroup({ id, run, shut, onToggle, children }: { id: string; run: Entry[]; shut: boolean; onToggle: () => void; children: ReactNode }) {
-  const movable = run.some((e) => !e.sub.doneWeek);
+  const movable = run.some((e) => !e.item.doneWeek);
   const drag = useDraggable({ id, disabled: !movable });
-  const done = run.filter((e) => e.sub.doneWeek).length;
+  const done = run.filter((e) => e.item.doneWeek).length;
   const hue = taskHue(run[0].task.id);
   return (
     <div
@@ -101,10 +102,11 @@ function WeekBox({ id, className, children }: { id: string; className: string; c
 }
 
 function TlItem({ entry, now, actions, last, tick, first, lastInWeek, hideTag, open: showHist, onOpen }: { hideTag?: boolean; open: boolean; onOpen: () => void; first: boolean; lastInWeek: boolean; entry: Entry; now: WeekKey; actions: Actions; last?: ActivityEvent; tick: number }) {
-  const { task, sub } = entry;
-  const done = !!sub.doneWeek;
-  const drag = useDraggable({ id: sub.id, disabled: done });
-  const drop = useDroppable({ id: sub.id });
+  const { task, sub, item } = entry;
+  const { setFocusId } = useComments();
+  const done = !!item.doneWeek;
+  const drag = useDraggable({ id: item.id, disabled: done });
+  const drop = useDroppable({ id: item.id });
   const handle = done ? (
     <span className="handle off" title="Completed items can't be moved">⠿</span>
   ) : (
@@ -122,18 +124,23 @@ function TlItem({ entry, now, actions, last, tick, first, lastInWeek, hideTag, o
       style={{ opacity: drag.isDragging ? 0.35 : 1 }}
     >
       <ItemRow
-        item={sub}
+        item={item}
+        className={sub ? undefined : "tl-task"}
         now={now}
         lead={handle}
-        tag={hideTag ? undefined : <span className="ptag">{task.title}</span>}
-        onToggle={() => actions.toggle(task.id, sub.id)}
-        onRename={(t) => actions.rename(task.id, sub.id, t)}
-        onMove={(wk) => (wk ? actions.moveInTimeline(task.id, sub.id, wk, null) : actions.moveWeek(task.id, sub.id, null))}
-        onTags={(tg) => actions.setTags(task.id, sub.id, tg)}
-        onUnplan={() => actions.moveWeek(task.id, sub.id, null)}
-        onDelete={() => actions.remove(task.id, sub.id)}
-        onUp={() => actions.nudgeInTimeline(sub.id, -1)}
-        onDown={() => actions.nudgeInTimeline(sub.id, 1)}
+        tag={hideTag || !sub ? undefined : <span className="ptag">{task.title}</span>}
+        onToggle={() => actions.toggle(task.id, sub?.id)}
+        onRename={(t) => actions.rename(task.id, sub?.id, t)}
+        onMove={(wk) => (wk ? actions.moveInTimeline(item.id, wk, null) : actions.moveWeek(task.id, sub?.id, null))}
+        onTags={(tg) => actions.setTags(task.id, sub?.id, tg)}
+        onUnplan={() => actions.moveWeek(task.id, sub?.id, null)}
+        onComment={() => {
+          if (!showHist) onOpen();
+          setFocusId(item.id);
+        }}
+        onDelete={() => (sub || confirm(`Delete "${task.title}"${task.subtasks.length ? " and its subtasks" : ""}?`)) && actions.remove(task.id, sub?.id)}
+        onUp={() => actions.nudgeInTimeline(item.id, -1)}
+        onDown={() => actions.nudgeInTimeline(item.id, 1)}
         canUp={!first}
         canDown={!lastInWeek}
         onOpen={onOpen}
@@ -142,15 +149,16 @@ function TlItem({ entry, now, actions, last, tick, first, lastInWeek, hideTag, o
       />
       <Collapse open={showHist}>
         <div className="meta">
-          <Notes value={sub.notes} onSave={(v) => actions.setNotes(task.id, sub.id, v)} />
-          <ItemHistory itemId={sub.id} tick={tick} />
+          <Notes value={item.notes} onSave={(v) => actions.setNotes(task.id, sub?.id, v)} />
+          <Comments itemId={item.id} />
+          <ItemHistory itemId={item.id} tick={tick} />
         </div>
       </Collapse>
     </div>
   );
 }
 
-/** Footer of a week: pick unplanned subtasks to schedule here, and carry unfinished work forward. */
+/** Footer of a week: pick unplanned items to schedule here, and carry unfinished work forward. */
 function WeekFooter({ week, now, unplanned, unfinished, onPick, onRoll }: {
   week: WeekKey;
   now: WeekKey;
@@ -161,7 +169,10 @@ function WeekFooter({ week, now, unplanned, unfinished, onPick, onRoll }: {
 }) {
   const [open, setOpen] = useState(false);
   const byTask = new Map<string, Entry[]>();
-  for (const e of unplanned) byTask.set(e.task.id, [...(byTask.get(e.task.id) ?? []), e]);
+  // Tasks without subtasks share one group, listed first.
+  const whole = unplanned.filter((e) => !e.sub);
+  if (whole.length) byTask.set("", whole);
+  for (const e of unplanned) if (e.sub) byTask.set(e.task.id, [...(byTask.get(e.task.id) ?? []), e]);
   return (
     <div className="week-foot">
       <div className="week-foot-actions">
@@ -177,14 +188,14 @@ function WeekFooter({ week, now, unplanned, unfinished, onPick, onRoll }: {
       <Collapse open={open}>
         <div className="picker">
           {unplanned.length === 0 ? (
-            <p className="picker-empty">No unplanned subtasks. Add subtasks in the Tasks tab and leave their week as Unplanned.</p>
+            <p className="picker-empty">Nothing unplanned. Add tasks or subtasks in the Tasks tab and leave their week as Unplanned.</p>
           ) : (
-            [...byTask.values()].map((list) => (
-              <div key={list[0].task.id} className="picker-group">
-                <div className="picker-task">{list[0].task.title}</div>
+            [...byTask].map(([key, list]) => (
+              <div key={key} className="picker-group">
+                <div className="picker-task">{key ? list[0].task.title : "Tasks"}</div>
                 {list.map((e) => (
                   <button
-                    key={e.sub.id}
+                    key={e.item.id}
                     type="button"
                     className="picker-item"
                     onClick={() => {
@@ -192,7 +203,7 @@ function WeekFooter({ week, now, unplanned, unfinished, onPick, onRoll }: {
                       if (unplanned.length === 1) setOpen(false);
                     }}
                   >
-                    <span>+</span> {e.sub.title}
+                    <span>+</span> {e.item.title}
                   </button>
                 ))}
               </div>
@@ -205,8 +216,8 @@ function WeekFooter({ week, now, unplanned, unfinished, onPick, onRoll }: {
 }
 
 function WeekProgress({ entries, now }: { entries: Entry[]; now: WeekKey }) {
-  const wk = entries.filter((e) => locWeek(e.sub) === now);
-  const done = wk.filter((e) => e.sub.doneWeek).length;
+  const wk = entries.filter((e) => locWeek(e.item) === now);
+  const done = wk.filter((e) => e.item.doneWeek).length;
   const pct = wk.length ? Math.round((done / wk.length) * 100) : 0;
   const all = wk.length > 0 && done === wk.length;
   const line = !wk.length
@@ -278,7 +289,7 @@ export default function TimelineView({
   );
 
   const entries = useMemo<Entry[]>(
-    () => tasks.flatMap((task) => task.subtasks.map((sub) => ({ task, sub }))),
+    () => tlEntries(tasks),
     [tasks]
   );
 
@@ -286,8 +297,8 @@ export default function TimelineView({
     const nowM = monthKey(now);
     let lo = nowM;
     let hi = addMonths(nowM, 2);
-    for (const { sub } of entries) {
-      for (const w of [sub.startWeek, locWeek(sub)]) {
+    for (const { item } of entries) {
+      for (const w of [item.startWeek, locWeek(item)]) {
         if (!w) continue;
         const m = monthKey(w);
         if (m < lo) lo = m;
@@ -298,21 +309,21 @@ export default function TimelineView({
   }, [entries, now]);
 
   const inWeek = (w: WeekKey) =>
-    entries.filter((e) => locWeek(e.sub) === w).sort((a, b) => a.sub.tlOrder - b.sub.tlOrder);
-  const ghosts = (w: WeekKey) => entries.filter((e) => e.sub.startWeek === w && locWeek(e.sub) && locWeek(e.sub) !== w);
-  const unplanned = entries.filter((e) => !locWeek(e.sub));
+    entries.filter((e) => locWeek(e.item) === w).sort((a, b) => a.order - b.order);
+  const ghosts = (w: WeekKey) => entries.filter((e) => e.item.startWeek === w && locWeek(e.item) && locWeek(e.item) !== w);
+  const unplanned = entries.filter((e) => !locWeek(e.item));
 
   // Every multi-subtask run, by group id, so a whole group can be dragged.
   const groups = useMemo(() => {
     const byWeek = new Map<string, Entry[]>();
     for (const e of entries) {
-      const w = locWeek(e.sub);
+      const w = locWeek(e.item);
       if (w) byWeek.set(w, [...(byWeek.get(w) ?? []), e]);
     }
     const m = new Map<string, Entry[]>();
     for (const list of byWeek.values())
-      for (const run of runsOf(list.sort((a, b) => a.sub.tlOrder - b.sub.tlOrder)))
-        if (run.length > 1) m.set(GRP + run[0].sub.id, run);
+      for (const run of runsOf(list.sort((a, b) => a.order - b.order)))
+        if (run.length > 1) m.set(GRP + run[0].item.id, run);
     return m;
   }, [entries]);
 
@@ -322,18 +333,18 @@ export default function TimelineView({
     if (!over) return null;
     const id = String(over.id);
     if (id.startsWith(WEEK)) return { week: id.slice(WEEK.length), before: null };
-    const moving = new Set((groups.get(String(active.id)) ?? []).map((x) => x.sub.id).concat(String(active.id)));
-    const t = entries.find((x) => x.sub.id === id);
+    const moving = new Set((groups.get(String(active.id)) ?? []).map((x) => x.item.id).concat(String(active.id)));
+    const t = entries.find((x) => x.item.id === id);
     if (!t || moving.has(id)) return null;
-    const week = locWeek(t.sub);
+    const week = locWeek(t.item);
     if (!week) return null;
     const ev = e.activatorEvent as Partial<PointerEvent>;
     const tr = active.rect.current.translated;
     const y = typeof ev.clientY === "number" ? ev.clientY + e.delta.y : tr ? tr.top + tr.height / 2 : null;
     if (y === null || y < over.rect.top + over.rect.height / 2) return { week, before: id };
-    const rest = inWeek(week).filter((x) => !moving.has(x.sub.id));
-    const i = rest.findIndex((x) => x.sub.id === id);
-    return { week, before: rest[i + 1]?.sub.id ?? null };
+    const rest = inWeek(week).filter((x) => !moving.has(x.item.id));
+    const i = rest.findIndex((x) => x.item.id === id);
+    return { week, before: rest[i + 1]?.item.id ?? null };
   };
 
   const end = (e: DragEndEvent) => {
@@ -342,22 +353,22 @@ export default function TimelineView({
     setActiveId(null);
     const grp = groups.get(String(e.active.id));
     if (t && grp) {
-      for (const x of grp) if (!x.sub.doneWeek) actions.moveInTimeline(x.task.id, x.sub.id, t.week, t.before);
+      for (const x of grp) if (!x.item.doneWeek) actions.moveInTimeline(x.item.id, t.week, t.before);
       return;
     }
-    const a = entries.find((x) => x.sub.id === e.active.id);
-    if (t && a) actions.moveInTimeline(a.task.id, a.sub.id, t.week, t.before);
+    const a = entries.find((x) => x.item.id === e.active.id);
+    if (t && a) actions.moveInTimeline(a.item.id, t.week, t.before);
   };
 
   if (entries.length === 0)
     return (
       <>
         <ActivityFeed events={events} />
-        <p className="empty">No subtasks yet. Add subtasks in the Tasks tab, then schedule them here with "+ Add task" on any week.</p>
+        <p className="empty">No tasks yet. Add some in the Tasks tab, then schedule them here with "+ Add task" on any week.</p>
       </>
     );
 
-  const activeEntry = entries.find((e) => e.sub.id === activeId);
+  const activeEntry = entries.find((e) => e.item.id === activeId);
   const activeGroup = activeId ? groups.get(activeId) : undefined;
 
   return (
@@ -376,8 +387,8 @@ export default function TimelineView({
       <WeekProgress entries={entries} now={now} />
       <ActivityFeed events={events} />
       {months.map((m) => {
-        const inMonth = entries.filter((e) => { const l = locWeek(e.sub); return !!l && monthKey(l) === m; });
-        const doneCount = inMonth.filter((e) => e.sub.doneWeek).length;
+        const inMonth = entries.filter((e) => { const l = locWeek(e.item); return !!l && monthKey(l) === m; });
+        const doneCount = inMonth.filter((e) => e.item.doneWeek).length;
         return (
           <section key={m} className="month">
             <h2>
@@ -409,7 +420,7 @@ export default function TimelineView({
                       {w === now && <em>this week</em>}
                       {shut && list.length > 0 && (
                         <span className="week-count">
-                          {list.filter((e) => e.sub.doneWeek).length}/{list.length} done
+                          {list.filter((e) => e.item.doneWeek).length}/{list.length} done
                         </span>
                       )}
                     </button>
@@ -420,16 +431,16 @@ export default function TimelineView({
                   {(() => {
                     let idx = 0;
                     const row = (entry: Entry, i: number, hideTag: boolean) => (
-                      <Fragment key={entry.sub.id}>
-                        {activeId && target?.week === w && target.before === entry.sub.id && <div className="drop-line" />}
-                        <TlItem hideTag={hideTag} open={openSub === entry.sub.id} onOpen={() => setOpenSub((o) => (o === entry.sub.id ? null : entry.sub.id))} first={i === 0} lastInWeek={i === list.length - 1} entry={entry} now={now} actions={actions} last={last[entry.sub.id]} tick={tick} />
+                      <Fragment key={entry.item.id}>
+                        {activeId && target?.week === w && target.before === entry.item.id && <div className="drop-line" />}
+                        <TlItem hideTag={hideTag} open={openSub === entry.item.id} onOpen={() => setOpenSub((o) => (o === entry.item.id ? null : entry.item.id))} first={i === 0} lastInWeek={i === list.length - 1} entry={entry} now={now} actions={actions} last={last[entry.item.id]} tick={tick} />
                       </Fragment>
                     );
                     return runsOf(list).map((run) => {
                       const start = idx;
                       idx += run.length;
                       if (run.length === 1) return row(run[0], start, false);
-                      const gid = GRP + run[0].sub.id;
+                      const gid = GRP + run[0].item.id;
                       return (
                         <TlGroup key={gid} id={gid} run={run} shut={shutGroups.has(gid)} onToggle={() => toggleGroup(gid)}>
                           {run.map((entry, k) => row(entry, start + k, true))}
@@ -438,19 +449,19 @@ export default function TimelineView({
                     });
                   })()}
                   {activeId && target?.week === w && target.before === null && <div className="drop-line" />}
-                  {gl.map(({ task, sub }) => (
-                    <div key={"g" + sub.id} className="ghost">
-                      ↗ <b>{sub.title}</b> started here —{" "}
-                      {sub.doneWeek ? `completed ${shortLabel(sub.doneWeek)}` : `moved to ${sub.plannedWeek ? shortLabel(sub.plannedWeek) : "unplanned"}`}
-                      <span className="ptag">{task.title}</span>
+                  {gl.map(({ task, sub, item }) => (
+                    <div key={"g" + item.id} className="ghost">
+                      ↗ <b>{item.title}</b> started here —{" "}
+                      {item.doneWeek ? `completed ${shortLabel(item.doneWeek)}` : `moved to ${item.plannedWeek ? shortLabel(item.plannedWeek) : "unplanned"}`}
+                      {sub && <span className="ptag">{task.title}</span>}
                     </div>
                   ))}
                   <WeekFooter
                     week={w}
                     now={now}
                     unplanned={unplanned}
-                    unfinished={list.filter((e) => !e.sub.doneWeek).length}
-                    onPick={(e) => actions.moveInTimeline(e.task.id, e.sub.id, w, null)}
+                    unfinished={list.filter((e) => !e.item.doneWeek).length}
+                    onPick={(e) => actions.moveInTimeline(e.item.id, w, null)}
                     onRoll={() => actions.rollOver(w)}
                   />
                     </>
@@ -467,7 +478,7 @@ export default function TimelineView({
             {activeGroup[0].task.title} · {activeGroup.length} subtasks
           </div>
         ) : activeEntry ? (
-          <div className="row overlay">{activeEntry.sub.title}</div>
+          <div className="row overlay">{activeEntry.item.title}</div>
         ) : null}
       </DragOverlay>
     </DndContext>

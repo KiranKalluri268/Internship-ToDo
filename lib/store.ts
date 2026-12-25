@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Item, Subtask, Task, locWeek } from "./types";
+import { Item, Task, TlEntry, locWeek, tlEntries, withoutSub } from "./types";
 import { cleanTags } from "./tags";
 import { WeekKey, shiftWeek, weekOfDate } from "./weeks";
 
@@ -13,6 +13,19 @@ function reorder<T>(arr: T[], from: number, to: number): T[] {
   const [x] = copy.splice(from, 1);
   copy.splice(to, 0, x);
   return copy;
+}
+
+/** The first subtask takes over its task's place in the week; later ones go last. */
+const firstOrder = (t: Task, week: WeekKey | null) =>
+  (!t.subtasks.length && week && week === locWeek(t) ? t.tlOrder : undefined) ?? Date.now();
+
+const byOrder = (a: TlEntry, b: TlEntry) => a.order - b.order;
+
+/** Renumber a timeline week to match `list`; `fn` can also change each item. */
+function applyOrder(p: Task[], list: TlEntry[], fn: <T extends Item>(i: T) => T = (i) => i): Task[] {
+  const order = new Map(list.map((e, i) => [e.item.id, i]));
+  const set = <T extends Item>(i: T): T => (order.has(i.id) ? { ...fn(i), tlOrder: order.get(i.id)! } : i);
+  return p.map((t) => ({ ...set(t), subtasks: t.subtasks.map((s) => set(s)) }));
 }
 
 export type Status = "loading" | "saved" | "saving" | "error" | "load-error";
@@ -142,7 +155,7 @@ export function useTasks() {
           open: true,
           subtasks: [
             ...t.subtasks,
-            { id: uid(), title, startWeek: week, plannedWeek: week, doneWeek: null, tlOrder: Date.now() },
+            { id: uid(), title, startWeek: week, plannedWeek: week, doneWeek: null, tlOrder: firstOrder(t, week) },
           ],
         })),
       toggle: (taskId: string, subId?: string) =>
@@ -152,7 +165,7 @@ export function useTasks() {
       remove: (taskId: string, subId?: string) =>
         mutate((p) =>
           subId
-            ? p.map((t) => (t.id === taskId ? { ...t, subtasks: t.subtasks.filter((s) => s.id !== subId) } : t))
+            ? p.map((t) => (t.id === taskId ? withoutSub(t, subId) : t))
             : p.filter((t) => t.id !== taskId)
         ),
       /** Plan an item for a week, or pass null to make it unplanned. */
@@ -169,65 +182,43 @@ export function useTasks() {
       reorderTasks: (from: number, to: number) => mutate((p) => reorder(p, from, to)),
       reorderSubs: (taskId: string, from: number, to: number) =>
         patchTask(taskId, (t) => ({ ...t, subtasks: reorder(t.subtasks, from, to) })),
-      /** Move a subtask to a week on the timeline, optionally before another subtask. */
-      moveInTimeline: (taskId: string, subId: string, week: WeekKey, before: string | null) =>
+      /** Move an item to a week on the timeline, optionally before another item. */
+      moveInTimeline: (id: string, week: WeekKey, before: string | null) =>
         mutate((p) => {
-          if (before === subId) return p;
-          const next = p.map((t) =>
-            t.id !== taskId
-              ? t
-              : { ...t, subtasks: t.subtasks.map((s) => (s.id === subId ? { ...s, plannedWeek: week, startWeek: s.startWeek ?? week } : s)) }
-          );
-          const all: Subtask[] = next.flatMap((t) => t.subtasks);
-          const moving = all.find((s) => s.id === subId);
+          if (before === id) return p;
+          const all = tlEntries(p);
+          const moving = all.find((e) => e.item.id === id);
           if (!moving) return p;
-          const items = all
-            .filter((s) => s.id !== subId && locWeek(s) === week)
-            .sort((a, b) => a.tlOrder - b.tlOrder);
-          let idx = before ? items.findIndex((s) => s.id === before) : -1;
-          if (idx < 0) idx = items.length;
-          items.splice(idx, 0, moving);
-          const order = new Map(items.map((s, i) => [s.id, i]));
-          return next.map((t) => ({
-            ...t,
-            subtasks: t.subtasks.map((s) => (order.has(s.id) ? { ...s, tlOrder: order.get(s.id)! } : s)),
-          }));
+          const list = all.filter((e) => e.item.id !== id && locWeek(e.item) === week).sort(byOrder);
+          const idx = before ? list.findIndex((e) => e.item.id === before) : -1;
+          list.splice(idx < 0 ? list.length : idx, 0, moving);
+          return applyOrder(p, list, (i) => (i.id === id ? { ...i, plannedWeek: week, startWeek: i.startWeek ?? week } : i));
         }),
       /** Move every unfinished item of a week to the start of the next week, keeping their order. */
       rollOver: (from: WeekKey) =>
         mutate((p) => {
           const to = shiftWeek(from, 1);
-          const all: Subtask[] = p.flatMap((t) => t.subtasks);
-          const moving = all.filter((s) => !s.doneWeek && s.plannedWeek === from).sort((a, b) => a.tlOrder - b.tlOrder);
+          const all = tlEntries(p);
+          const moving = all.filter((e) => !e.item.doneWeek && e.item.plannedWeek === from).sort(byOrder);
           if (!moving.length) return p;
-          const ids = new Set(moving.map((s) => s.id));
-          const existing = all.filter((s) => locWeek(s) === to).sort((a, b) => a.tlOrder - b.tlOrder);
-          const order = new Map([...moving, ...existing].map((s, i) => [s.id, i]));
-          return p.map((t) => ({
-            ...t,
-            subtasks: t.subtasks.map((s) => {
-              const o = order.get(s.id);
-              if (o === undefined) return s;
-              return ids.has(s.id) ? { ...s, plannedWeek: to, startWeek: s.startWeek ?? to, tlOrder: o } : { ...s, tlOrder: o };
-            }),
-          }));
+          const ids = new Set(moving.map((e) => e.item.id));
+          const existing = all.filter((e) => locWeek(e.item) === to).sort(byOrder);
+          return applyOrder(p, [...moving, ...existing], (i) =>
+            ids.has(i.id) ? { ...i, plannedWeek: to, startWeek: i.startWeek ?? to } : i
+          );
         }),
-      /** Swap a subtask with its neighbour inside its timeline week. */
-      nudgeInTimeline: (subId: string, dir: -1 | 1) =>
+      /** Swap an item with its neighbour inside its timeline week. */
+      nudgeInTimeline: (id: string, dir: -1 | 1) =>
         mutate((p) => {
-          const all: Subtask[] = p.flatMap((t) => t.subtasks);
-          const cur = all.find((s) => s.id === subId);
+          const all = tlEntries(p);
+          const cur = all.find((e) => e.item.id === id);
           if (!cur) return p;
-          const items = all.filter((s) => locWeek(s) === locWeek(cur)).sort((a, b) => a.tlOrder - b.tlOrder);
-          const i = items.findIndex((s) => s.id === subId);
+          const list = all.filter((e) => locWeek(e.item) === locWeek(cur.item)).sort(byOrder);
+          const i = list.findIndex((e) => e.item.id === id);
           const j = i + dir;
-          if (j < 0 || j >= items.length) return p;
-          [items[i], items[j]] = [items[j], items[i]];
-          const order = new Map(items.map((s, k) => [s.id, k]));
-          return p.map((t) => ({
-            ...t,
-            subtasks: t.subtasks.map((s) => (order.has(s.id) ? { ...s, tlOrder: order.get(s.id)! } : s)),
-          }));
+          if (j < 0 || j >= list.length) return p;
+          [list[i], list[j]] = [list[j], list[i]];
+          return applyOrder(p, list);
         }),
       replaceAll: (t: Task[]) => mutate(() => t),
     }),

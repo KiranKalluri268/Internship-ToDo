@@ -4,6 +4,8 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 import { Item } from "@/lib/types";
 import { WeekKey } from "@/lib/weeks";
 import { MAX_TAGS, MAX_TAG_LEN, PRESET_TAGS, cleanTags, tagClass } from "@/lib/tags";
+import { MAX_COMMENT, reasonTag } from "@/lib/comments";
+import { useComments } from "./CommentsContext";
 import Span from "./Span";
 import WeekSelect from "./WeekSelect";
 
@@ -16,6 +18,8 @@ interface Props {
   /** Timeline only: take the item off the timeline (back to unplanned). */
   onUnplan?: () => void;
   onTags: (tags: string[]) => void;
+  /** Expand the item and focus its comment box. */
+  onComment: () => void;
   onDelete: () => void;
   onOpen?: () => void;
   expanded?: boolean;
@@ -38,8 +42,54 @@ export default function ItemRow(p: Props) {
   const [tagsOpen, setTagsOpen] = useState(false);
   const [tagDraft, setTagDraft] = useState("");
   const tags = p.item.tags ?? [];
+  const { counts, add: addComment } = useComments();
+  const comments = counts?.[p.item.id]?.n ?? 0;
+  // After adding Blocked/Waiting, offer to post the reason as a comment.
+  const [reasonFor, setReasonFor] = useState<string | null>(null);
+  const [reasons, setReasons] = useState<Record<string, string>>({}); // one draft per tag
+  const reason = reasonFor ? reasons[reasonFor] ?? "" : "";
+  const setReason = (tag: string, text: string) => setReasons((r) => ({ ...r, [tag]: text }));
+  const [reasonBusy, setReasonBusy] = useState(false);
+  const [reasonError, setReasonError] = useState("");
   const hasTag = (t: string) => tags.some((x) => x.toLowerCase() === t.toLowerCase());
-  const toggleTag = (t: string) => p.onTags(hasTag(t) ? tags.filter((x) => x.toLowerCase() !== t.toLowerCase()) : cleanTags([...tags, t]));
+  const addTag = (t: string) => {
+    const next = cleanTags([...tags, t]);
+    p.onTags(next);
+    const r = reasonTag(t);
+    if (r && !hasTag(r) && next.length > tags.length) {
+      setReasonFor(r);
+      setReasonError("");
+    }
+  };
+  /** Finish with one tag's prompt, going back to another that still has unposted text. */
+  const nextReason = (from: string) => {
+    setReasonError("");
+    setReasonFor((cur) => (cur === from ? Object.keys(reasons).find((k) => k !== from && reasons[k].trim()) ?? null : cur));
+  };
+  const toggleTag = (t: string) => {
+    if (!hasTag(t)) return addTag(t);
+    p.onTags(tags.filter((x) => x.toLowerCase() !== t.toLowerCase()));
+    const r = reasonTag(t);
+    if (r) {
+      setReason(r, "");
+      if (r === reasonFor) nextReason(r);
+    }
+  };
+  const postReason = async () => {
+    const text = reason.trim();
+    if (!text || !reasonFor || reasonBusy) return;
+    setReasonBusy(true);
+    setReasonError("");
+    try {
+      await addComment(p.item.id, text, reasonFor);
+      setReason(reasonFor, "");
+      nextReason(reasonFor);
+    } catch (e) {
+      setReasonError(e instanceof Error ? e.message : "Couldn't post the comment."); // the text stays in the box
+    } finally {
+      setReasonBusy(false);
+    }
+  };
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -120,6 +170,11 @@ export default function ItemRow(p: Props) {
           </span>
         )}
         {p.item.notes && <span className="note-dot" title="Has notes" aria-label="Has notes">≡</span>}
+        {comments > 0 && (
+          <span className="comment-count" title={`${comments} comment${comments > 1 ? "s" : ""}`}>
+            💬 {comments}
+          </span>
+        )}
         {tags.map((t) => (
           <span key={t} className={"tag " + tagClass(t)}>
             {t}
@@ -134,6 +189,7 @@ export default function ItemRow(p: Props) {
             className="ic"
             onClick={() => {
               setTagsOpen(false);
+              if (!reason.trim()) setReasonFor(null);
               setMenuOpen((o) => !o);
             }}
             aria-haspopup="menu"
@@ -158,6 +214,9 @@ export default function ItemRow(p: Props) {
                   ↓ Move down
                 </button>
               )}
+              <button role="menuitem" onClick={() => run(p.onComment)}>
+                💬 Comment
+              </button>
               <button role="menuitem" aria-expanded={tagsOpen} onClick={() => setTagsOpen((o) => !o)}>
                 # Tags{tags.length ? ` (${tags.length})` : ""}
               </button>
@@ -184,6 +243,31 @@ export default function ItemRow(p: Props) {
                         ✓ {t} ×
                       </button>
                     ))}
+                  {reasonFor && (
+                    <div className="reason">
+                      <label>
+                        {reasonFor === "Blocked" ? "Why is it blocked?" : "What is it waiting for?"} (optional)
+                        <input
+                          autoFocus
+                          value={reason}
+                          maxLength={MAX_COMMENT}
+                          readOnly={reasonBusy}
+                          placeholder="Adds a comment"
+                          onChange={(e) => setReason(reasonFor, e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              postReason();
+                            }
+                          }}
+                        />
+                      </label>
+                      <button type="button" className="btn small primary" disabled={reasonBusy || !reason.trim()} onClick={postReason}>
+                        {reasonBusy ? "Posting…" : "Post"}
+                      </button>
+                      {reasonError && <p className="comment-error" role="alert">{reasonError}</p>}
+                    </div>
+                  )}
                   <input
                     value={tagDraft}
                     maxLength={MAX_TAG_LEN}
@@ -193,7 +277,7 @@ export default function ItemRow(p: Props) {
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && tagDraft.trim()) {
                         e.preventDefault();
-                        p.onTags(cleanTags([...tags, tagDraft]));
+                        addTag(tagDraft);
                         setTagDraft("");
                       }
                     }}

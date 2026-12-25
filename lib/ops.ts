@@ -1,5 +1,6 @@
 // Pure task operations used by the MCP server. All functions return a new tasks array.
-import { Task, Subtask, Item, locWeek } from "./types";
+import type { ThreadInfo } from "./comments";
+import { Task, Subtask, Item, locWeek, withoutSub } from "./types";
 import { cleanTags } from "./tags";
 import { WeekKey, mk, parse, shortLabel, shiftWeek } from "./weeks";
 
@@ -88,11 +89,15 @@ export function addTask(tasks: Task[], title: string, week: WeekKey | null) {
   return { tasks: [...tasks, t], message: `Added task "${t.title}" (${t.id}) ${week ? ` starting ${weekLabel(week)}` : " (unplanned)"}.` };
 }
 
-export function addSubtask(tasks: Task[], parentRef: string, title: string, week: WeekKey | null) {
+export function addSubtask(tasks: Task[], parentRef: string, title: string, chosen?: WeekKey | null) {
   const p = find(tasks, parentRef);
   if (p.sub) throw new UserError(`"${parentRef}" is a subtask; subtasks can't be nested.`);
+  // The first subtask replaces the task on the timeline, so by default it takes over the task's week and place.
+  const first = !p.task.subtasks.length && !p.task.doneWeek;
+  const week = chosen !== undefined ? chosen : first ? p.task.plannedWeek : null;
+  const order = first && week && week === p.task.plannedWeek ? p.task.tlOrder : undefined;
   const s: Subtask = {
-    id: uid(), title: title.trim(), startWeek: week, plannedWeek: week, doneWeek: null, tlOrder: Date.now(),
+    id: uid(), title: title.trim(), startWeek: week, plannedWeek: week, doneWeek: null, tlOrder: order ?? Date.now(),
   };
   return {
     tasks: tasks.map((t) => (t.id === p.task.id ? { ...t, open: true, subtasks: [...t.subtasks, s] } : t)),
@@ -149,7 +154,7 @@ export function remove(tasks: Task[], ref: string, parentRef?: string) {
   const f = find(tasks, ref, parentRef);
   if (f.sub)
     return {
-      tasks: tasks.map((t) => (t.id === f.task.id ? { ...t, subtasks: t.subtasks.filter((s) => s.id !== f.sub!.id) } : t)),
+      tasks: tasks.map((t) => (t.id === f.task.id ? withoutSub(t, f.sub!.id) : t)),
       message: `Deleted subtask ${name(f)}.`,
     };
   const n = f.task.subtasks.length;
@@ -180,7 +185,7 @@ export type Status = "done" | "overdue" | "moved" | "planned" | "unplanned";
 export const statusOf = (i: Item, now: WeekKey): Status =>
   i.doneWeek ? "done" : !i.plannedWeek ? "unplanned" : i.plannedWeek < now ? "overdue" : i.plannedWeek !== i.startWeek ? "moved" : "planned";
 
-const view = (i: Item, now: WeekKey) => ({
+const view = (i: Item, now: WeekKey, comments = 0) => ({
   id: i.id,
   title: i.title,
   status: statusOf(i, now),
@@ -189,9 +194,10 @@ const view = (i: Item, now: WeekKey) => ({
   done: i.doneWeek ? weekLabel(i.doneWeek) : null,
   ...(i.notes ? { notes: i.notes } : {}),
   ...(i.tags?.length ? { tags: i.tags } : {}),
+  ...(comments ? { comments } : {}),
 });
 
-export function listView(tasks: Task[], now: WeekKey, opts: { status?: string; week?: WeekKey }) {
+export function listView(tasks: Task[], now: WeekKey, opts: { status?: string; week?: WeekKey; comments?: Record<string, ThreadInfo> }) {
   const keep = (i: Item) => {
     const st = statusOf(i, now);
     if (opts.status && opts.status !== "all" && (opts.status === "open" ? st === "done" : st !== opts.status)) return false;
@@ -201,8 +207,8 @@ export function listView(tasks: Task[], now: WeekKey, opts: { status?: string; w
   const filtering = (opts.status && opts.status !== "all") || !!opts.week;
   const out = tasks
     .map((t) => {
-      const subs = t.subtasks.filter(keep).map((s) => view(s, now));
-      return { ...view(t, now), subtasks: subs, _own: keep(t) };
+      const subs = t.subtasks.filter(keep).map((s) => view(s, now, opts.comments?.[s.id]?.n));
+      return { ...view(t, now, opts.comments?.[t.id]?.n), subtasks: subs, _own: keep(t) };
     })
     .filter((t) => !filtering || t._own || t.subtasks.length)
     .map(({ _own, ...t }) => t);

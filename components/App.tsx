@@ -1,17 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTasks } from "@/lib/store";
 import { weekOfDate } from "@/lib/weeks";
 import { useActivity } from "@/lib/useActivity";
 import { signOut } from "next-auth/react";
+import { CommentsProvider } from "./CommentsContext";
 import TasksView from "./TasksView";
 import TimelineView from "./TimelineView";
 
 const STATUS_TEXT = { loading: "Loading…", saved: "Saved", saving: "Saving…", error: "Not saved", "load-error": "" } as const;
 
 export default function App({ user }: { user: { name: string; email: string; image?: string | null } }) {
-  const { tasks, status, error, tick, retry, actions } = useTasks();
+  const { tasks, status, error, tick: taskTick, retry, actions } = useTasks();
+  const [commentTick, setCommentTick] = useState(0);
+  const onCommentChange = useCallback(() => setCommentTick((n) => n + 1), []);
+  const tick = taskTick + commentTick; // refreshes activity, history and comments
   const { events, last } = useActivity(tick);
   const [tab, setTab] = useState<"timeline" | "tasks">("timeline");
   const [now] = useState(() => weekOfDate(new Date()));
@@ -109,11 +113,13 @@ export default function App({ user }: { user: { name: string; email: string; ima
           Tasks
         </button>
       </nav>
-      {tab === "timeline" ? (
-        <TimelineView tasks={tasks} actions={actions} now={now} events={events} last={last} tick={tick} />
-      ) : (
-        <TasksView tasks={tasks} actions={actions} now={now} tick={tick} />
-      )}
+      <CommentsProvider tick={tick} onChange={onCommentChange}>
+        {tab === "timeline" ? (
+          <TimelineView tasks={tasks} actions={actions} now={now} events={events} last={last} tick={tick} />
+        ) : (
+          <TasksView tasks={tasks} actions={actions} now={now} tick={tick} />
+        )}
+      </CommentsProvider>
     </main>
   );
 }
