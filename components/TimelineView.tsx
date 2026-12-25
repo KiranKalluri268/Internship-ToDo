@@ -21,6 +21,8 @@ import { Subtask, Task, locWeek } from "@/lib/types";
 import { Actions } from "@/lib/store";
 import { WeekKey, addMonths, monthKey, monthLabel, monthRange, rangeLabel, shortLabel, weeksOfMonth } from "@/lib/weeks";
 import Notes from "./Notes";
+import Comments from "./Comments";
+import { useComments } from "./CommentsContext";
 import ItemRow from "./ItemRow";
 import Collapse from "./Collapse";
 import ActivityFeed, { ItemHistory } from "./ActivityFeed";
@@ -102,6 +104,7 @@ function WeekBox({ id, className, children }: { id: string; className: string; c
 
 function TlItem({ entry, now, actions, last, tick, first, lastInWeek, hideTag, open: showHist, onOpen }: { hideTag?: boolean; open: boolean; onOpen: () => void; first: boolean; lastInWeek: boolean; entry: Entry; now: WeekKey; actions: Actions; last?: ActivityEvent; tick: number }) {
   const { task, sub } = entry;
+  const { setFocusId } = useComments();
   const done = !!sub.doneWeek;
   const drag = useDraggable({ id: sub.id, disabled: done });
   const drop = useDroppable({ id: sub.id });
@@ -131,6 +134,10 @@ function TlItem({ entry, now, actions, last, tick, first, lastInWeek, hideTag, o
         onMove={(wk) => (wk ? actions.moveInTimeline(task.id, sub.id, wk, null) : actions.moveWeek(task.id, sub.id, null))}
         onTags={(tg) => actions.setTags(task.id, sub.id, tg)}
         onUnplan={() => actions.moveWeek(task.id, sub.id, null)}
+        onComment={() => {
+          if (!showHist) onOpen();
+          setFocusId(sub.id);
+        }}
         onDelete={() => actions.remove(task.id, sub.id)}
         onUp={() => actions.nudgeInTimeline(sub.id, -1)}
         onDown={() => actions.nudgeInTimeline(sub.id, 1)}
@@ -143,6 +150,7 @@ function TlItem({ entry, now, actions, last, tick, first, lastInWeek, hideTag, o
       <Collapse open={showHist}>
         <div className="meta">
           <Notes value={sub.notes} onSave={(v) => actions.setNotes(task.id, sub.id, v)} />
+          <Comments itemId={sub.id} />
           <ItemHistory itemId={sub.id} tick={tick} />
         </div>
       </Collapse>

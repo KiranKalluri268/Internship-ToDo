@@ -4,6 +4,7 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 import { Item } from "@/lib/types";
 import { WeekKey } from "@/lib/weeks";
 import { MAX_TAGS, MAX_TAG_LEN, PRESET_TAGS, cleanTags, tagClass } from "@/lib/tags";
+import { useComments } from "./CommentsContext";
 import Span from "./Span";
 import WeekSelect from "./WeekSelect";
 
@@ -16,6 +17,8 @@ interface Props {
   /** Timeline only: take the item off the timeline (back to unplanned). */
   onUnplan?: () => void;
   onTags: (tags: string[]) => void;
+  /** Expand the item and focus its comment box. */
+  onComment: () => void;
   onDelete: () => void;
   onOpen?: () => void;
   expanded?: boolean;
@@ -38,6 +41,7 @@ export default function ItemRow(p: Props) {
   const [tagsOpen, setTagsOpen] = useState(false);
   const [tagDraft, setTagDraft] = useState("");
   const tags = p.item.tags ?? [];
+  const comments = useComments().counts?.[p.item.id] ?? 0;
   const hasTag = (t: string) => tags.some((x) => x.toLowerCase() === t.toLowerCase());
   const toggleTag = (t: string) => p.onTags(hasTag(t) ? tags.filter((x) => x.toLowerCase() !== t.toLowerCase()) : cleanTags([...tags, t]));
   const menuRef = useRef<HTMLDivElement>(null);
@@ -120,6 +124,11 @@ export default function ItemRow(p: Props) {
           </span>
         )}
         {p.item.notes && <span className="note-dot" title="Has notes" aria-label="Has notes">≡</span>}
+        {comments > 0 && (
+          <span className="comment-count" title={`${comments} comment${comments > 1 ? "s" : ""}`}>
+            💬 {comments}
+          </span>
+        )}
         {tags.map((t) => (
           <span key={t} className={"tag " + tagClass(t)}>
             {t}
@@ -158,6 +167,9 @@ export default function ItemRow(p: Props) {
                   ↓ Move down
                 </button>
               )}
+              <button role="menuitem" onClick={() => run(p.onComment)}>
+                💬 Comment
+              </button>
               <button role="menuitem" aria-expanded={tagsOpen} onClick={() => setTagsOpen((o) => !o)}>
                 # Tags{tags.length ? ` (${tags.length})` : ""}
               </button>

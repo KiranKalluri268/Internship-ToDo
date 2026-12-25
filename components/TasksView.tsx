@@ -12,6 +12,8 @@ import ItemRow from "./ItemRow";
 import Collapse from "./Collapse";
 import { ItemHistory } from "./ActivityFeed";
 import Notes from "./Notes";
+import Comments from "./Comments";
+import { useComments } from "./CommentsContext";
 import { SortableBox } from "./Sortable";
 
 function useDndSensors() {
@@ -28,6 +30,7 @@ function SubItem({ sub, handle, tick, open, onToggleOpen, onNotes, ...rest }: Om
       <Collapse open={open}>
         <div className="meta">
           <Notes value={sub.notes} onSave={onNotes} />
+          <Comments itemId={sub.id} />
           <ItemHistory itemId={sub.id} tick={tick} />
         </div>
       </Collapse>
@@ -37,6 +40,7 @@ function SubItem({ sub, handle, tick, open, onToggleOpen, onNotes, ...rest }: Om
 
 export default function TasksView({ tasks, actions, now, tick }: { tasks: Task[]; actions: Actions; now: WeekKey; tick: number }) {
   const [openSub, setOpenSub] = useState<string | null>(null); // only one subtask expanded at a time
+  const { setFocusId } = useComments();
   const outer = useDndSensors();
   const inner = useDndSensors();
 
@@ -95,6 +99,10 @@ export default function TasksView({ tasks, actions, now, tick }: { tasks: Task[]
                       onRename={(title) => actions.rename(t.id, undefined, title)}
                       onMove={(w) => actions.moveWeek(t.id, undefined, w)}
                       onTags={(tg) => actions.setTags(t.id, undefined, tg)}
+                      onComment={() => {
+                        if (!t.open) actions.toggleOpen(t.id);
+                        setFocusId(t.id);
+                      }}
                       onDelete={() => confirm(`Delete "${t.title}" and its subtasks?`) && actions.remove(t.id)}
                       onUp={() => actions.reorderTasks(ti, ti - 1)}
                       onDown={() => actions.reorderTasks(ti, ti + 1)}
@@ -103,7 +111,10 @@ export default function TasksView({ tasks, actions, now, tick }: { tasks: Task[]
                     />
                     <Collapse open={t.open}>
                       <div className="subs">
-                        <div className="task-notes"><Notes value={t.notes} onSave={(v) => actions.setNotes(t.id, undefined, v)} /></div>
+                        <div className="task-notes">
+                          <Notes value={t.notes} onSave={(v) => actions.setNotes(t.id, undefined, v)} />
+                          <Comments itemId={t.id} />
+                        </div>
                         <DndContext sensors={inner} collisionDetection={closestCenter} onDragEnd={onSubEnd(t)}>
                           <SortableContext items={t.subtasks.map((s) => s.id)} strategy={verticalListSortingStrategy}>
                             {t.subtasks.map((s, si) => (
@@ -121,6 +132,10 @@ export default function TasksView({ tasks, actions, now, tick }: { tasks: Task[]
                                     onRename={(title) => actions.rename(t.id, s.id, title)}
                                     onMove={(w) => actions.moveWeek(t.id, s.id, w)}
                                     onTags={(tg) => actions.setTags(t.id, s.id, tg)}
+                                    onComment={() => {
+                                      setOpenSub(s.id);
+                                      setFocusId(s.id);
+                                    }}
                                     onDelete={() => actions.remove(t.id, s.id)}
                                     onUp={() => actions.reorderSubs(t.id, si, si - 1)}
                                     onDown={() => actions.reorderSubs(t.id, si, si + 1)}
