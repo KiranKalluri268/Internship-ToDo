@@ -5,23 +5,18 @@ import { MAX_COMMENT, type CommentView } from "@/lib/comments";
 import { actorName } from "@/lib/activity";
 import { tagClass } from "@/lib/tags";
 import { when } from "@/lib/useActivity";
-import { useComments } from "./CommentsContext";
+import { useComments, useDraft } from "./CommentsContext";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
 /** The comment thread of a task or subtask, oldest first, with a box to add to it. */
 export default function Comments({ itemId }: { itemId: string }) {
-  const { counts, tick, drafts, add, remove, focusId, setFocusId } = useComments();
+  const { counts, tick, add, remove, focusId, setFocusId } = useComments();
   // Reload only when the thread changes; undefined while counts are loading, "" when there are no comments.
   const info = counts?.[itemId];
   const rev = info ? `${info.n}:${info.last}` : counts ? "" : undefined;
   const [list, setList] = useState<CommentView[] | null>(null);
-  const [draft, setDraftState] = useState(drafts.current[itemId] ?? "");
-  const setDraft = (v: string) => {
-    drafts.current[itemId] = v;
-    setDraftState(v);
-  };
-  const [busy, setBusy] = useState(false);
+  const { text: draft, busy, patch } = useDraft(itemId);
   const [error, setError] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
   const retry = loadFailed ? tick : 0; // after a failure, try again on the next refresh
@@ -65,16 +60,16 @@ export default function Comments({ itemId }: { itemId: string }) {
   const post = async () => {
     const text = draft.trim();
     if (!text || busy) return;
-    setBusy(true);
+    patch({ busy: true });
     setError("");
     try {
       const c = await add(itemId, text);
       setList((l) => [...(l ?? []).filter((x) => x.id !== c.id), c]);
-      setDraft("");
+      patch({ text: "" });
     } catch (e) {
       setError(message(e)); // the draft stays in the box
     } finally {
-      setBusy(false);
+      patch({ busy: false });
     }
   };
 
@@ -126,7 +121,7 @@ export default function Comments({ itemId }: { itemId: string }) {
           readOnly={busy}
           placeholder="Add a comment…"
           aria-label="Add a comment"
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => patch({ text: e.target.value })}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
               e.preventDefault();

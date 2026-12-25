@@ -1,6 +1,6 @@
 "use client";
 
-import { MutableRefObject, ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { CommentView, ThreadInfo } from "@/lib/comments";
 
 interface CommentsApi {
@@ -8,8 +8,6 @@ interface CommentsApi {
   counts: Record<string, ThreadInfo> | null;
   /** Changes on every refresh. */
   tick: number;
-  /** Unposted text per item, kept while its row is closed. */
-  drafts: MutableRefObject<Record<string, string>>;
   /** Item whose comment box should take focus once it is on screen. */
   focusId: string | null;
   setFocusId: (id: string | null) => void;
@@ -19,6 +17,18 @@ interface CommentsApi {
 }
 
 const Ctx = createContext<CommentsApi | null>(null);
+
+type Draft = { text: string; busy: boolean };
+const NO_DRAFT: Draft = { text: "", busy: false };
+/** Separate from the main context so typing doesn't re-render every row. */
+const DraftCtx = createContext<{ drafts: Record<string, Draft>; patch: (itemId: string, d: Partial<Draft>) => void } | null>(null);
+
+/** An item's unposted comment. It outlives the row, so closing and reopening it mid-post stays consistent. */
+export function useDraft(itemId: string) {
+  const c = useContext(DraftCtx);
+  if (!c) throw new Error("useDraft must be used inside CommentsProvider");
+  return { ...(c.drafts[itemId] ?? NO_DRAFT), patch: (d: Partial<Draft>) => c.patch(itemId, d) };
+}
 
 export function useComments() {
   const c = useContext(Ctx);
@@ -38,7 +48,12 @@ async function call(url: string, init: RequestInit) {
 /** `tick` refreshes the counts; `onChange` runs after a comment is added or deleted. */
 export function CommentsProvider({ tick, onChange, children }: { tick: number; onChange: () => void; children: ReactNode }) {
   const [counts, setCounts] = useState<Record<string, ThreadInfo> | null>(null);
-  const drafts = useRef<Record<string, string>>({});
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const patch = useCallback(
+    (itemId: string, d: Partial<Draft>) => setDrafts((all) => ({ ...all, [itemId]: { ...(all[itemId] ?? NO_DRAFT), ...d } })),
+    []
+  );
+  const draftValue = useMemo(() => ({ drafts, patch }), [drafts, patch]);
   const [focusId, setFocusId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -73,6 +88,10 @@ export function CommentsProvider({ tick, onChange, children }: { tick: number; o
     [onChange]
   );
 
-  const value = useMemo(() => ({ counts, tick, drafts, focusId, setFocusId, add, remove }), [counts, tick, focusId, add, remove]);
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  const value = useMemo(() => ({ counts, tick, focusId, setFocusId, add, remove }), [counts, tick, focusId, add, remove]);
+  return (
+    <Ctx.Provider value={value}>
+      <DraftCtx.Provider value={draftValue}>{children}</DraftCtx.Provider>
+    </Ctx.Provider>
+  );
 }

@@ -51,12 +51,15 @@ export const tlEntries = (tasks: Task[]): TlEntry[] =>
     return own ? [{ task, item: task, order: task.tlOrder ?? Number.MAX_SAFE_INTEGER }, ...subs] : subs;
   });
 
-/** Remove a subtask. The task returns to the timeline with its last one, so it takes over that one's week and place. */
+/**
+ * Remove a subtask. The task returns to the timeline with its last one, so it takes over that one's week and place.
+ * If that one was completed or unplanned, it has no plan to hand over and the task keeps its own.
+ */
 export function withoutSub(task: Task, subId: string): Task {
   const gone = task.subtasks.find((s) => s.id === subId);
   if (!gone) return task;
   const subtasks = task.subtasks.filter((s) => s.id !== subId);
-  if (subtasks.length || task.doneWeek) return { ...task, subtasks };
-  const week = locWeek(gone);
+  const week = gone.doneWeek ? null : gone.plannedWeek;
+  if (subtasks.length || task.doneWeek || !week) return { ...task, subtasks };
   return { ...task, subtasks, plannedWeek: week, startWeek: task.startWeek ?? week, tlOrder: gone.tlOrder };
 }
